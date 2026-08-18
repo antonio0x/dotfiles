@@ -1,0 +1,47 @@
+# Navegación básica estilo Vim
+def_key "j"
+  scroll_down
+def_key "k"
+  scroll_up
+
+# Izquierda y Derecha (Moverse entre pestañas o directorios)
+def_key "h"
+  previous_column
+def_key "l"
+  next_column
+
+# Cambiar de pantalla / Vista usando H y L (Shift + h / Shift + l)
+def_key "H"
+  previous_screen
+def_key "L"
+  next_screen
+
+# Scroll de media página (Como Ctrl+d y Ctrl+u en Vim)
+def_key "ctrl-d"
+  page_down
+def_key "ctrl-u"
+  page_up
+
+# Ir al inicio y al final del archivo/lista (g y G)
+def_key "g"
+  move_home
+def_key "G"
+  move_end
+
+# Buscar hacia adelante y hacia atrás como en Vim
+def_key "/"
+  find
+#def_key "?"
+#  search_backward
+def_key "n"
+  next_found_item
+def_key "N"
+  previous_found_item
+
+# Controles de reproducción rápidos
+def_key "x"
+  play
+def_key "c"
+  pause
+def_key "v"
+  stop

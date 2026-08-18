@@ -1,0 +1,16 @@
+[user]
+	name = Antonio Quintanilla
+	email = robertoantonioquintanilla@outlook.com
+	signingKey = 25571DB0DBE053A7
+[init]
+	defaultBranch = main
+[commit]
+	gpgsign = true
+[gpg]
+	program = gpg
+[credential "https://github.com"]
+	helper = 
+	helper = !/usr/bin/gh auth git-credential
+[credential "https://gist.github.com"]
+	helper = 
+	helper = !/usr/bin/gh auth git-credential

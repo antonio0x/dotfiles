@@ -1,0 +1,103 @@
+# ~/.config/starship.toml
+
+# 1. FORMATO GLOBAL (Lado Izquierdo)
+# Un diseño limpio en dos líneas: Contexto arriba, zona de escritura abajo.
+format = """
+$os$directory$git_branch$git_status
+$character"""
+
+# FORMATO DERECHO (Lado Derecho)
+# Tu stack tecnológico y de infraestructura alineado elegantemente a la derecha.
+right_format = """
+${custom.git_version}$nodejs${custom.typescript}${custom.angular}$python$java$php${custom.docker}$aws
+"""
+
+# 2. SISTEMA OPERATIVO Y DIRECTORIO
+[os]
+disabled = false
+style = "bold #00E5FF" # Cyan neón
+format = "[$symbol]($style)"
+
+[os.symbols]
+Debian = " "
+Macos = " "
+Mint = " "
+Linux = " "
+
+[directory]
+style = "bold #00FFD1"
+format = "[  $path ]($style)"
+truncation_length = 3
+truncate_to_repo = true
+
+# 3. CONTROL DE VERSIONES (GIT)
+[git_branch]
+symbol = " "
+format = "[$symbol$branch]($style) "
+style = "bold #BD93F9" # Morado suave
+
+[git_status]
+format = "([$all_status$ahead_behind]($style) )"
+style = "bold #FF5555"
+
+[custom.git_version]
+symbol = " "
+command = "git --version | awk '{print $3}'"
+when = "git rev-parse --is-inside-work-tree 2>/dev/null"
+format = "[$symbol($output )]($style)"
+style = "bold #F14E32"
+
+# 4. LENGUAJES Y FRAMEWORKS (Panel Derecho)
+[nodejs]
+symbol = "󰎙 "
+format = "[$symbol($version )]($style)"
+style = "bold #43D08A"
+
+[custom.typescript]
+symbol = "󰛦 "
+command = "tsc --version | awk '{print $2}'"
+detect_files = ["tsconfig.json"]
+format = "[$symbol($output )]($style)"
+style = "bold #3178C6"
+
+[custom.angular]
+symbol = " "
+command = "awk -F'\"' '/\"@angular\\/core\"/ {print $4; exit}' package.json | tr -d '^~'"
+detect_files = ["angular.json"]
+format = "[$symbol($output )]($style)"
+style = "bold #DD0031"
+
+[python]
+symbol = " "
+format = "[$symbol($version )]($style)"
+style = "bold #F1FA8C"
+
+[java]
+symbol = " "
+format = "[$symbol($version )]($style)"
+style = "bold #E69F56"
+
+[php]
+symbol = " "
+format = "[$symbol($version )]($style)"
+style = "bold #6272A4"
+
+# 5. INFRAESTRUCTURA Y CLOUD (Panel Derecho)
+[custom.docker]
+symbol = " "
+command = "docker --version | awk '{print $3}' | tr -d ','"
+detect_files = ["Dockerfile", "docker-compose.yml"]
+format = "[$symbol($output )]($style)"
+style = "bold #8BE9FD"
+
+[aws]
+symbol = " "
+format = "[$symbol($profile )]($style)"
+style = "bold #FFB86C"
+
+# 6. CONFIGURACIÓN DEL PROMPT FINAL
+# Usamos un símbolo más afilado y moderno para el cursor.
+[character]
+success_symbol = "[ ❯](bold #50FA7B)"
+error_symbol = "[ ✗](bold #FF5555)"
+vimcmd_symbol = "[ ❮](bold #F1FA8C)"

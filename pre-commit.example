@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+RED='\033[0;31m'
+NC='\033[0m'
+
+PATTERNS=(
+  '-----BEGIN (PRIVATE KEY|RSA PRIVATE KEY|DSA PRIVATE KEY|EC PRIVATE KEY|OPENSSH PRIVATE KEY)'
+  'AWS_SECRET_ACCESS_KEY'
+  'GITHUB_TOKEN'
+  'OPENAI_API_KEY'
+  'ANTHROPIC_API_KEY'
+  'password\s*[:=]\s*["\x27]'
+  'secret\s*[:=]\s*["\x27]'
+  'Bearer [a-zA-Z0-9\-._~+/]+=*'
+)
+
+FOUND=0
+
+for pattern in "${PATTERNS[@]}"; do
+  MATCHES=$(git diff --cached --diff-filter=ACM -U0 | grep -iEn "$pattern" || true)
+  if [[ -n "$MATCHES" ]]; then
+    echo -e "${RED}Potential secret detected in staged files:${NC}"
+    echo "$MATCHES"
+    FOUND=1
+  fi
+done
+
+if [[ $FOUND -eq 1 ]]; then
+  echo -e "${RED}Commit blocked. Remove secrets or use 'git commit --no-verify' to override.${NC}"
+  exit 1
+fi
