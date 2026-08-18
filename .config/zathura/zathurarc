@@ -1,0 +1,121 @@
+# zathura — vim keybindings
+# path: ~/.config/zathura/zathurarc
+
+# --- behaviour ---
+set selection-clipboard clipboard
+set adjust-open width
+set scroll-step 40
+set zoom-step 10
+set guioptions none
+set statusbar-home-tilde true
+set window-title-home-tilde true
+set window-title-basename true
+set search-hadjust true
+set synctex true
+
+# --- dark mode ---
+set recolor true
+set recolor-keephue true
+set recolor-reverse-video true
+set recolor-lightcolor "#1e1e2e"
+set recolor-darkcolor  "#cdd6f4"
+set default-bg "#1e1e2e"
+set default-fg "#cdd6f4"
+set statusbar-bg "#181825"
+set statusbar-fg "#cdd6f4"
+set inputbar-bg "#181825"
+set inputbar-fg "#cdd6f4"
+set completion-bg "#1e1e2e"
+set completion-fg "#cdd6f4"
+set completion-highlight-bg "#45475a"
+set completion-highlight-fg "#cdd6f4"
+set notification-bg "#1e1e2e"
+set notification-fg "#cdd6f4"
+set notification-error-bg "#1e1e2e"
+set notification-error-fg "#f38ba8"
+set notification-warning-bg "#1e1e2e"
+set notification-warning-fg "#f9e2af"
+set highlight-color rgba(243,139,168,0.4)
+set highlight-active-color rgba(137,180,250,0.5)
+
+# --- normal: movement ---
+map [normal] h scroll left
+map [normal] j scroll down
+map [normal] k scroll up
+map [normal] l scroll right
+map [normal] <C-d> scroll half-down
+map [normal] <C-u> scroll half-up
+map [normal] <C-f> scroll full-down
+map [normal] <C-b> scroll full-up
+map [normal] gg goto top
+map [normal] G goto bottom
+map [normal] H goto page-top
+map [normal] L goto page-bottom
+map [normal] <C-o> jumplist backward
+map [normal] <C-i> jumplist forward
+
+# --- normal: pages ---
+map [normal] J navigate next
+map [normal] K navigate previous
+
+# --- normal: zoom ---
+map [normal] + zoom in
+map [normal] - zoom out
+map [normal] = zoom default
+map [normal] zi zoom in
+map [normal] zo zoom out
+map [normal] z0 zoom default
+map [normal] a adjust_window best-fit
+map [normal] s adjust_window width
+
+# --- normal: search ---
+# default / and ? already enter search; n/N cycle hits
+map [normal] n search forward
+map [normal] N search backward
+
+# marks: default mX / 'X (leave alone — ' breaks the config parser)
+
+# --- normal: view / misc ---
+map [normal] r reload
+map [normal] R rotate rotate-cw
+map [normal] <C-r> recolor
+map [normal] d toggle_page_mode
+map [normal] i toggle_index
+map [normal] f follow
+map [normal] F display_link
+map [normal] <F11> toggle_fullscreen
+map [normal] q quit
+map [normal] <C-c> abort
+
+# --- fullscreen (same vim muscle memory) ---
+map [fullscreen] h scroll left
+map [fullscreen] j scroll down
+map [fullscreen] k scroll up
+map [fullscreen] l scroll right
+map [fullscreen] <C-d> scroll half-down
+map [fullscreen] <C-u> scroll half-up
+map [fullscreen] <C-f> scroll full-down
+map [fullscreen] <C-b> scroll full-up
+map [fullscreen] gg goto top
+map [fullscreen] G goto bottom
+map [fullscreen] J navigate next
+map [fullscreen] K navigate previous
+map [fullscreen] + zoom in
+map [fullscreen] - zoom out
+map [fullscreen] = zoom default
+map [fullscreen] n search forward
+map [fullscreen] N search backward
+map [fullscreen] q quit
+map [fullscreen] <Esc> toggle_fullscreen
+map [fullscreen] <F11> toggle_fullscreen
+
+# --- index ---
+map [index] j navigate_index down
+map [index] k navigate_index up
+map [index] h navigate_index collapse
+map [index] l navigate_index expand
+map [index] gg navigate_index top
+map [index] G navigate_index bottom
+map [index] <Return> navigate_index select
+map [index] <Esc> toggle_index
+map [index] q toggle_index

@@ -19,3 +19,7 @@ __pycache__/
 *.pyc
 *.lock
 themes.zip
+*history
+.skill-registry.cache.json
+obs-studio/profiler_data/
+obs-studio/logs/

@@ -1,0 +1,10 @@
+{
+	"collections": [
+		{
+			"path": "/home/antonio/bruno/Sample API Collection",
+			"securityConfig": {
+				"jsSandboxMode": "safe"
+			}
+		}
+	]
+}

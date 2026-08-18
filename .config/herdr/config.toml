@@ -1,0 +1,31 @@
+onboarding = false
+[theme]
+name = "one-dark"
+auto_switch = false
+
+[ui]
+agent_panel_sort = "priority"
+show_agent_labels_on_pane_borders = true
+
+[ui.toast]
+delivery = "herdr"
+
+
+[keys]
+prefix = "ctrl+a"
+switch_workspace = "prefix+shift+1..9"
+focus_agent = "prefix+alt+1..9"
+previous_workspace = "prefix+shift+h"
+next_workspace = "prefix+shift+l"
+last_pane = "prefix+tab"
+open_worktree = "prefix+shift+o"
+remove_worktree = "prefix+alt+d"
+next_tab = ["prefix+n", "ctrl+alt+]"]
+
+
+[[keys.command]]
+key = "prefix+alt+g"
+type = "pane"
+command = "lazygit"
+description = "run lazygit"
+

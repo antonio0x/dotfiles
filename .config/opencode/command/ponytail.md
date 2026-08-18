@@ -1,0 +1,1 @@
+/home/antonio/ponytail/.opencode/command/ponytail.md

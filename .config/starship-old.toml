@@ -1,0 +1,138 @@
+# # ~/.config/starship.toml
+#
+# # 1. FORMATO GLOBAL
+# # Aquí le decimos a Starship exactamente qué mostrar y en qué orden.
+# # Nota que usamos ${custom.docker} en lugar del módulo por defecto.
+# format = """
+# $directory\
+# $git_branch\
+# $git_status\
+# $nodejs\
+# $python\
+# ${custom.docker}\
+# $aws\
+# $line_break\
+# $character"""
+#
+# # 2. CONFIGURACIÓN DE NODE.JS
+# [nodejs]
+# symbol = "󰎙 "
+# format = "[$symbol($version )]($style)"
+# style = "bold green"
+#
+# # 3. CONFIGURACIÓN PERSONALIZADA DE DOCKER
+# [custom.docker]
+# symbol = " "
+# command = "docker --version | awk '{print $3}' | tr -d ','"
+# detect_files = ["Dockerfile", "docker-compose.yml"]
+# format = "[$symbol$output]($style) "
+# style = "bold blue"
+#
+# # 4. DIRECTORIO Y OTROS (Opcional, para mantener la estética)
+# [directory]
+# style = "bold cyan"
+# truncate_to_repo = true
+#
+# [python]
+# symbol = " "
+# style = "bold yellow"
+#
+# [aws]
+# symbol = " "
+# style = "bold orange"
+#
+
+# 1. FORMATO GLOBAL
+# Definimos el orden en el que aparecerán las tecnologías.
+format = """
+$directory\
+$git_branch\
+$git_status\
+${custom.git_version}\
+$nodejs\
+${custom.typescript}\
+${custom.angular}\
+$python\
+$java\
+$php\
+${custom.docker}\
+$aws\
+$line_break\
+$character"""
+
+# 2. DIRECTORIO Y GIT
+[directory]
+style = "bold cyan"
+truncate_to_repo = true
+
+[git_branch]
+symbol = " "
+format = "[$symbol$branch]($style) "
+style = "bold purple"
+
+[git_status]
+format = "([$all_status$ahead_behind]($style) )"
+style = "bold red"
+
+# Módulo personalizado para la versión de la herramienta Git
+[custom.git_version]
+symbol = " "
+command = "git --version | awk '{print $3}'"
+when = "git rev-parse --is-inside-work-tree 2>/dev/null"
+format = "[$symbol($output )]($style)"
+style = "bold #F14E32"
+
+# 3. LENGUAJES Y FRAMEWORKS
+[nodejs]
+symbol = "󰎙 "
+format = "[$symbol($version )]($style)"
+style = "bold green"
+
+[custom.typescript]
+symbol = "󰛦 "
+command = "tsc --version | awk '{print $2}'"
+detect_files = ["tsconfig.json"]
+format = "[$symbol($output )]($style)"
+style = "bold #3178c6"
+
+[custom.angular]
+symbol = " "
+# Leemos directamente el package.json para no ralentizar la terminal
+command = "awk -F'\"' '/\"@angular\\/core\"/ {print $4; exit}' package.json | tr -d '^~'"
+detect_files = ["angular.json"]
+format = "[$symbol($output )]($style)"
+style = "bold #DD0031"
+
+[python]
+symbol = " "
+format = "[$symbol($version )]($style)"
+style = "bold yellow"
+
+[java]
+symbol = " "
+format = "[$symbol($version )]($style)"
+style = "bold #b07219"
+
+[php]
+symbol = " "
+format = "[$symbol($version )]($style)"
+style = "bold #4F5D95"
+
+# 4. INFRAESTRUCTURA Y CLOUD
+[custom.docker]
+symbol = " "
+command = "docker --version | awk '{print $3}' | tr -d ','"
+detect_files = ["Dockerfile", "docker-compose.yml"]
+format = "[$symbol($output )]($style)"
+style = "bold blue"
+
+[aws]
+symbol = " "
+format = "[$symbol($profile )]($style)"
+style = "bold #FF9900"
+
+# 5. CONFIGURACIÓN DEL PROMPT FINAL
+[character]
+success_symbol = "[➜](bold green)"
+error_symbol = "[✗](bold red)"
+

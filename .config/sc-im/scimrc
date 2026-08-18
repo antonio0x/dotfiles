@@ -1,0 +1,51 @@
+# ~/.config/sc-im/scimrc
+
+# --- CONFIGURACIÓN VISUAL Y UI ---
+# Desplazamiento de media página, solapamiento, truncado y cálculo automático
+set half_page_scroll=1
+set overlap=1
+set truncate=1
+set autocalc=1
+
+# --- TEMA NEÓN FUTURISTA ---
+# El formato debe ser: color "type=TIPO fg=COLOR bg=COLOR atributo=1"
+# type, fg y bg son claves obligatorias.
+
+# 1. La cuadrícula y contenido
+color "type=HEADINGS fg=CYAN bg=DEFAULT_COLOR bold=1"
+color "type=HEADINGS_ODD fg=CYAN bg=DEFAULT_COLOR bold=1"
+color "type=CELL_SELECTION fg=BLACK bg=CYAN"
+color "type=STRG fg=WHITE bg=DEFAULT_COLOR"
+color "type=NUMB fg=GREEN bg=DEFAULT_COLOR"
+color "type=EXPRESSION fg=YELLOW bg=DEFAULT_COLOR"
+color "type=GRID_EVEN fg=MAGENTA bg=DEFAULT_COLOR dim=1"
+color "type=GRID_ODD fg=MAGENTA bg=DEFAULT_COLOR dim=1"
+
+# 2. La barra inferior y mensajes
+color "type=MODE fg=WHITE bg=BLUE bold=1"
+color "type=CELL_ID fg=CYAN bg=BLUE bold=1"
+color "type=CELL_FORMAT fg=WHITE bg=BLUE dim=1"
+color "type=INFO_MSG fg=WHITE bg=DEFAULT_COLOR"
+color "type=ERROR_MSG fg=WHITE bg=RED bold=1"
+color "type=INPUT fg=CYAN bg=DEFAULT_COLOR"
+color "type=CELL_CONTENT fg=WHITE bg=DEFAULT_COLOR"
+
+# --- ATAJOS DE TECLADO (Estilo LazyVim) ---
+# Los atajos (mappings) requieren que ambas partes estén entre comillas.
+
+# Ajustar el ancho de la columna automáticamente
+nmap "<F2>" ":autofit<CR>"
+
+# or = Abrir una fila (insertar debajo de la actual)
+nmap "o" "or"
+
+# ir = Insertar una fila (encima de la actual)
+nmap "O" "ir"
+
+# ic = Insertar una columna
+nmap "<TAB>" "ic"
+
+# Guardar rápidamente
+nmap "S" ":w<CR>"
+
+set default_open_file_under_cursor_cmd="nvim"

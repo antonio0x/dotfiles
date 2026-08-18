@@ -1,0 +1,67 @@
+# --- Tema ---
+# Ghostty incluye "tokyonight" de forma nativa
+theme = TokyoNight Storm
+
+# --- Variables de Entorno ---
+term = xterm-256color
+
+# --- Tipografía ---
+font-family = "JetBrainsMono Nerd Font Mono"
+font-size = 14
+
+# Espaciado entre líneas (equivalente a font.offset.y = 1)
+# Si deseas ajustar el ancho, puedes usar: adjust-cell-width = 0
+adjust-cell-height = 1
+
+# --- Ventana ---
+# Ocultar decoraciones de ventana (solicitado en la consulta previa)
+window-decoration = false
+
+# Transparencia
+background-opacity = 0.80
+
+# Margen interno (Padding)
+window-padding-x = 6
+window-padding-y = 6
+
+# Ajustar padding automáticamente
+window-padding-balance = false
+
+# Título e Identificadores (Clase de la ventana en Linux/X11/Wayland)
+title = "Ghostty"
+class = "ghostty"
+
+# --- Historial / Scrollback ---
+# Tamaño del buffer de desplazamiento en bytes (5000 líneas ≈ ~10MB a 20MB)
+scrollback-limit = 10000000
+
+# Pegar desde la seleccion del raton
+keybind = shift+insert=paste_from_selection
+
+theme = Catppuccin Mocha
+
+theme = Oxocarbon
+
+theme = GitHub Dark Default
+
+theme = Monokai Classic
+
+theme = Dracula
+
+theme = GitHub Dark Default
+
+theme = Oxocarbon
+
+theme = Dracula
+
+theme = Doom One
+
+theme = Catppuccin Mocha
+
+theme = Doom One
+
+theme = Ayu
+
+theme = Doom One
+
+theme = Dracula
