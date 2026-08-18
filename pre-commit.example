@@ -9,22 +9,36 @@ PATTERNS=(
   '-----BEGIN (PRIVATE KEY|RSA PRIVATE KEY|DSA PRIVATE KEY|EC PRIVATE KEY|OPENSSH PRIVATE KEY)'
   'AWS_SECRET_ACCESS_KEY'
   'GITHUB_TOKEN'
+  'GITLAB_TOKEN'
   'OPENAI_API_KEY'
   'ANTHROPIC_API_KEY'
-  'password\s*[:=]\s*["\x27]'
-  'secret\s*[:=]\s*["\x27]'
-  'Bearer [a-zA-Z0-9\-._~+/]+=*'
+  'password[[:space:]]*[:=][[:space:]]*["'"'"']'
+  'secret[[:space:]]*[:=][[:space:]]*["'"'"']'
+  'Bearer [A-Za-z0-9._~+/=-]+'
+  'AKIA[0-9A-Z]{16}'
+  'ghp_[A-Za-z0-9]{36}'
 )
+
+# Files that legitimately contain these patterns (the hook itself).
+SELF_FILES='(^|/)(pre-commit\.example|setup-hooks\.sh)$'
 
 FOUND=0
 
-for pattern in "${PATTERNS[@]}"; do
-  MATCHES=$(git diff --cached --diff-filter=ACM -U0 | grep -iEn "$pattern" || true)
-  if [[ -n "$MATCHES" ]]; then
-    echo -e "${RED}Potential secret detected in staged files:${NC}"
-    echo "$MATCHES"
-    FOUND=1
+for file in $(git diff --cached --name-only --diff-filter=ACM); do
+  if [[ "$file" =~ $SELF_FILES ]]; then
+    continue
   fi
+  if [[ ! -f "$file" ]]; then
+    continue
+  fi
+  for pattern in "${PATTERNS[@]}"; do
+    MATCHES=$(grep -niEI -- "$pattern" "$file" 2>/dev/null || true)
+    if [[ -n "$MATCHES" ]]; then
+      echo -e "${RED}Potential secret detected in ${file}:${NC}"
+      echo "$MATCHES"
+      FOUND=1
+    fi
+  done
 done
 
 if [[ $FOUND -eq 1 ]]; then
