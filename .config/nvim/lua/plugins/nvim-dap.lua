@@ -168,29 +168,17 @@ return {
         )
       end
 
-      -- .vscode/launch.json is auto-loaded by nvim-dap >= 0.12 (see :help dap-providers)
-      -- Custom json_decode no longer needed
+      -- Setup DAP configuration using VsCode launch.json file
+      local vscode = require("dap.ext.vscode")
+      local json = require("plenary.json")
+      vscode.json_decode = function(str)
+        return vim.json.decode(json.json_strip_comments(str))
+      end
 
-      -- DAP config para Quarkus remote debug (mvn quarkus:dev abre puerto 5005)
-      dap.configurations.java = dap.configurations.java or {}
-      vim.list_extend(dap.configurations.java, {
-        {
-          type = "java",
-          name = "Attach to Quarkus (port 5005)",
-          request = "attach",
-          hostName = "127.0.0.1",
-          port = 5005,
-        },
-        {
-          type = "java",
-          name = "Attach to Quarkus (custom port)",
-          request = "attach",
-          hostName = "127.0.0.1",
-          port = function()
-            return tonumber(vim.fn.input("Port: ")) or 5005
-          end,
-        },
-      })
+      -- Load launch configurations from .vscode/launch.json if it exists
+      if vim.fn.filereadable(".vscode/launch.json") then
+        vscode.load_launchjs()
+      end
 
       -- Function to load environment variables
       local function load_env_variables()
@@ -215,11 +203,9 @@ return {
         return variables
       end
 
-      -- Inject .env variables into Go and Java debug configurations
-      for _, ft in ipairs({ "go", "java" }) do
-        for _, config in pairs(dap.configurations[ft] or {}) do
-          config.env = load_env_variables
-        end
+      -- Add the env property to each existing Go configuration
+      for _, config in pairs(dap.configurations.go or {}) do
+        config.env = load_env_variables
       end
     end,
   },

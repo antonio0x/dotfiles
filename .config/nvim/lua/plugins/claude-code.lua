@@ -1,6 +1,5 @@
 return {
   "coder/claudecode.nvim",
-  enabled = false, -- No uso Claude, uso opencode
   dependencies = { "folke/snacks.nvim" },
   opts = {
     terminal = {

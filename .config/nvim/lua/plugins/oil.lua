@@ -8,8 +8,8 @@ return {
   lazy = false,
 
   keys = {
-    { "-", "<CMD>Oil<CR>", desc = "Oil: parent directory" },
-    { "<leader>fE", "<CMD>Oil --float<CR>", desc = "Oil: file explorer (floating)" },
+    { "-", "<CMD>Oil<CR>", desc = "Open Oil (parent dir)" },
+    { "<leader>E", "<CMD>Oil --float<CR>", desc = "Open Oil (floating)" },
   },
 
   opts = {
@@ -162,7 +162,7 @@ return {
     })
 
     -- Global keymap to open Oil in current buffer's directory
-    vim.keymap.set("n", "<leader>fe", function()
+    vim.keymap.set("n", "<leader>-", function()
       local oil = require("oil")
       local current_buf = vim.api.nvim_get_current_buf()
       local current_file = vim.api.nvim_buf_get_name(current_buf)
@@ -173,6 +173,6 @@ return {
       else
         oil.open()
       end
-    end, { desc = "Oil: current file directory" })
+    end, { desc = "Open Oil in current file's directory" })
   end,
 }

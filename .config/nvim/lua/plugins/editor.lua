@@ -76,7 +76,7 @@ return {
     event = "BufReadPre", -- Load the plugin before reading a buffer
     opts = {
       keymaps = {
-        blame = "<Leader>gB", -- Keybinding to open full git blame window (avoids conflict with LazyVim <leader>gb)
+        blame = "<Leader>gb", -- Keybinding to open blame window
         browse = "<Leader>go", -- Keybinding to open file/folder in git repository
       },
     },

@@ -1,43 +1,36 @@
 return {
   "saghen/blink.cmp",
   lazy = true,
-  version = "1.*",
-
-  dependencies = {
-    "saghen/blink.compat",
-    "rafamadriz/friendly-snippets",
-  },
-
+  dependencies = { "saghen/blink.compat" },
   opts = {
-    keymap = {
-      preset = "super-tab",
-    },
-
-    appearance = {
-      nerd_font_variant = "mono",
-    },
-
-    completion = {
-      documentation = {
-        auto_show = false,
-      },
-    },
-
     sources = {
-      default = {
-        "lsp",
-        "path",
-        "snippets",
-        "buffer",
+      default = { "avante_commands", "avante_mentions", "avante_files" },
+      compat = {
+        "avante_commands",
+        "avante_mentions",
+        "avante_files",
+      },
+      -- LSP score_offset is typically 60
+      providers = {
+        avante_commands = {
+          name = "avante_commands",
+          module = "blink.compat.source",
+          score_offset = 90,
+          opts = {},
+        },
+        avante_files = {
+          name = "avante_files",
+          module = "blink.compat.source",
+          score_offset = 100,
+          opts = {},
+        },
+        avante_mentions = {
+          name = "avante_mentions",
+          module = "blink.compat.source",
+          score_offset = 1000,
+          opts = {},
+        },
       },
     },
-
-    fuzzy = {
-      implementation = "prefer_rust_with_warning",
-    },
-  },
-
-  opts_extend = {
-    "sources.default",
   },
 }

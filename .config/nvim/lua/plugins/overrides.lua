@@ -49,26 +49,6 @@ return {
             },
           },
         },
-        -- Java/Quarkus: jdtls con soporte Lombok y formateo
-        jdtls = {
-          settings = {
-            java = {
-              format = { enabled = true },
-              codeGeneration = {
-                toString = { template = "${object.className}{${member.name()}=${member.value}, ${otherMembers}}" },
-              },
-              saveActions = {
-                organizeImports = true,
-              },
-              completion = {
-                favoriteStaticMembers = {
-                  "org.junit.jupiter.api.Assertions.*",
-                  "org.assertj.core.api.Assertions.*",
-                },
-              },
-            },
-          },
-        },
       },
     },
   },

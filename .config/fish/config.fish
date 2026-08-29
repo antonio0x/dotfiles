@@ -4,6 +4,7 @@
 # En fish, 'fish_add_path' es la forma correcta y segura de agregar directorios.
 # Automáticamente verifica si la ruta existe y la añade sin duplicarla.
 fish_add_path $HOME/.local/bin
+fish_add_path $HOME/.npm-global/bin
 fish_add_path $HOME/.opencode/bin
 fish_add_path $HOME/.cargo/bin
 fish_add_path $HOME/.volta/bin
@@ -13,38 +14,25 @@ fish_add_path /nix/var/nix/profiles/default/bin
 fish_add_path /usr/local/bin
 fish_add_path /usr/local/lib
 
-# Configuración de Java 25
-# Ajusta la ruta exacta según dónde lo hayas instalado en Debian (/usr/lib/jvm/...)
-set -gx JAVA_HOME /usr/lib/jvm/java-25-openjdk-amd64
-set -gx PATH $JAVA_HOME/bin $PATH
-
-# Alias de alta velocidad para Quarkus
-alias qd="quarkus dev"
-alias qc="quarkus create"
-alias qb="quarkus build -DskipTests"
-
 # Cambio de distribucion de teclado
-alias lat="setxkbmap latam"
-alias us="setxkbmap us"
-
-# Añadir Quarkus (vía SDKMAN) al PATH
-set -gx PATH $HOME/.sdkman/candidates/quarkus/current/bin $PATH
+# setxkbmap is X11-only and silently does nothing under Hyprland/Wayland.
+alias lat="hyprctl keyword input:kb_layout latam"
+alias us="hyprctl keyword input:kb_layout us"
 
 alias md="mkdir"
 alias mdp="mkdir -p"
 
 # PNPM
-set -gx PNPM_HOME "/home/antonio/.local/share/pnpm"
+set -gx PNPM_HOME "$HOME/.local/share/pnpm"
 fish_add_path $PNPM_HOME/bin
 
 # --- 2. VARIABLES DE ENTORNO GLOBALES ---
 # 'set -gx' equivale a 'export' en bash/zsh
 set -gx EDITOR nvim
 set -gx VISUAL nvim
-set -gx PROJECT_PATHS /home/alanbuscaglia/work
 set -gx FZF_DEFAULT_COMMAND "fd --hidden --strip-cwd-prefix --exclude .git"
 set -gx FZF_DEFAULT_T_COMMAND $FZF_DEFAULT_COMMAND
-set -gx FZF_ALT_COMMAND "fd --type=d --hidden --strip-cwd-prefix --exlude .git"
+set -gx FZF_ALT_COMMAND "fd --type=d --hidden --strip-cwd-prefix --exclude .git"
 set -gx GPG_TTY (tty)
 set -gx CARAPACE_BRIDGES 'zsh,fish,bash,inshellisense'
 set -g fish_greeting
@@ -75,7 +63,11 @@ if status is-interactive
     # es exclusivo de Zsh. Por ejemplo:
     # starship init fish | source
 
-    keychain --eval --agents ssh id_ed25519 | source
+    # keychain 3.x: the legacy `--eval --agents ssh` form prints POSIX sh syntax
+    # that fish cannot source, so it errored on every shell start. `env --shell fish`
+    # emits real fish syntax instead.
+    keychain add --quiet id_ed25519
+    keychain env --shell fish | source
 
 end
 starship init fish | source

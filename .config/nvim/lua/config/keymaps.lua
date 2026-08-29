@@ -4,26 +4,14 @@
 -- Default keymaps that are always set: https://github.com/LazyVim/LazyVim/blob/main/lua/lazyvim/config/keymaps.lua
 -- Add any additional keymaps here
 
--- Free <leader>L for LaTeX (vimtex); LazyVim binds it to changelog by default
-pcall(vim.keymap.del, "n", "<leader>L")
-
 -- Map Ctrl+b in insert mode to delete to the end of the word without leaving insert mode
 vim.keymap.set("i", "<C-b>", "<C-o>de")
 
 -- Map Ctrl+c to escape from other modes
 vim.keymap.set({ "i", "n", "v" }, "<C-c>", [[<C-\><C-n>]])
 
--- Escape insert mode using jk or kj
-vim.keymap.set("i", "jk", "<Esc>", { desc = "Exit Insert Mode" })
-vim.keymap.set("i", "kj", "<Esc>", { desc = "Exit Insert Mode" })
-
 -- Screen Keys
 vim.keymap.set({ "n" }, "<leader>uk", "<cmd>Screenkey<CR>")
-
--- LazyDocker en un bufer flotante nativo de LazyVim
-vim.keymap.set("n", "<leader>co", function()
-  LazyVim.terminal.open({ "lazydocker" }, { cwd = LazyVim.root(), border = "rounded" })
-end, { desc = "LazyDocker (Contenedores)" })
 
 ----- Tmux Navigation ------
 local nvim_tmux_nav = require("nvim-tmux-navigation")

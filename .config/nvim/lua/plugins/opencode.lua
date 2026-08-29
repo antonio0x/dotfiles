@@ -4,39 +4,13 @@ return {
     { "folke/snacks.nvim", opts = { input = {}, picker = {}, terminal = {} } },
   },
   keys = {
-    -- Panel / chat
     {
       "<leader>aa",
       function()
         require("opencode").toggle()
       end,
       mode = { "n" },
-      desc = "Toggle OpenCode panel",
-    },
-    -- Ask / chat actions
-    {
-      "<leader>ai",
-      function()
-        require("opencode").ask("", { submit = true })
-      end,
-      mode = { "n", "x" },
-      desc = "Ask OpenCode (empty prompt)",
-    },
-    {
-      "<leader>aI",
-      function()
-        require("opencode").ask("@this: ", { submit = true })
-      end,
-      mode = { "n", "x" },
-      desc = "Ask OpenCode about current file",
-    },
-    {
-      "<leader>ab",
-      function()
-        require("opencode").ask("@file ", { submit = true })
-      end,
-      mode = { "n", "x" },
-      desc = "Ask OpenCode about active buffer",
+      desc = "Toggle OpenCode",
     },
     {
       "<leader>as",
@@ -44,24 +18,48 @@ return {
         require("opencode").select({ submit = true })
       end,
       mode = { "n", "x" },
-      desc = "Select context and ask OpenCode",
+      desc = "OpenCode select",
     },
-    -- Prompts (subgroup <leader>ap)
+    {
+      "<leader>ai",
+      function()
+        require("opencode").ask("", { submit = true })
+      end,
+      mode = { "n", "x" },
+      desc = "OpenCode ask",
+    },
+    {
+      "<leader>aI",
+      function()
+        require("opencode").ask("@this: ", { submit = true })
+      end,
+      mode = { "n", "x" },
+      desc = "OpenCode ask with context",
+    },
+    {
+      "<leader>ab",
+      function()
+        require("opencode").ask("@file ", { submit = true })
+      end,
+      mode = { "n", "x" },
+      desc = "OpenCode ask about buffer",
+    },
     {
       "<leader>ap",
       function()
         require("opencode").prompt("@this", { submit = true })
       end,
       mode = { "n", "x" },
-      desc = "Prompt OpenCode with current context",
+      desc = "OpenCode prompt",
     },
+    -- Built-in prompts
     {
       "<leader>ape",
       function()
         require("opencode").prompt("explain", { submit = true })
       end,
       mode = { "n", "x" },
-      desc = "Explain code / selection",
+      desc = "OpenCode explain",
     },
     {
       "<leader>apf",
@@ -69,7 +67,7 @@ return {
         require("opencode").prompt("fix", { submit = true })
       end,
       mode = { "n", "x" },
-      desc = "Fix code / selection",
+      desc = "OpenCode fix",
     },
     {
       "<leader>apd",
@@ -77,7 +75,7 @@ return {
         require("opencode").prompt("diagnose", { submit = true })
       end,
       mode = { "n", "x" },
-      desc = "Diagnose code / selection",
+      desc = "OpenCode diagnose",
     },
     {
       "<leader>apr",
@@ -85,7 +83,7 @@ return {
         require("opencode").prompt("review", { submit = true })
       end,
       mode = { "n", "x" },
-      desc = "Review code / selection",
+      desc = "OpenCode review",
     },
     {
       "<leader>apt",
@@ -93,7 +91,7 @@ return {
         require("opencode").prompt("test", { submit = true })
       end,
       mode = { "n", "x" },
-      desc = "Generate tests for code / selection",
+      desc = "OpenCode test",
     },
     {
       "<leader>apo",
@@ -101,7 +99,7 @@ return {
         require("opencode").prompt("optimize", { submit = true })
       end,
       mode = { "n", "x" },
-      desc = "Optimize code / selection",
+      desc = "OpenCode optimize",
     },
   },
   config = function()
@@ -116,5 +114,4 @@ return {
     }
     vim.o.autoread = true
   end,
-  enabled = true,
 }

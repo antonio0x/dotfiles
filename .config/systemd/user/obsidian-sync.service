@@ -1,0 +1,11 @@
+[Unit]
+Description=Sync the Obsidian vault with its GitHub remote
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/Obsidian Vault
+# keychain only runs for interactive shells, so the ssh-agent socket has to be
+# imported explicitly here or the push fails with "Permission denied".
+ExecStart=/usr/bin/fish -c 'keychain env --shell fish | source; onote-sync'

@@ -14,11 +14,6 @@ return {
     vim.o.timeoutlen = 300 -- Set the timeout length to 300 milliseconds
   end,
 
-  opts = {
-    preset = "classic",
-    win = { border = "single" },
-  },
-
   keys = {
     {
       -- Keybinding to show which-key popup
@@ -27,11 +22,10 @@ return {
         require("which-key").show({ global = false }) -- Show the which-key popup for local keybindings
       end,
     },
-    -- Grupos personalizados (LazyVim ya declara b, c, d, f, g, q, s, u, x, <tab>, w)
-    { "<leader>a", group = "ai", desc = "OpenCode / AI" },
-    { "<leader>T", group = "tasks", desc = "Overseer / Tasks" },
-    { "<leader>I", group = "rest", desc = "REST Client (Kulala)" },
-    { "<leader>o", group = "obsidian", desc = "Obsidian notes" },
-    { "<leader>L", group = "LaTeX", desc = "LaTeX / VimTeX" },
+    {
+      -- Define a group for Obsidian-related commands
+      "<leader>o",
+      group = "Obsidian",
+    },
   },
 }

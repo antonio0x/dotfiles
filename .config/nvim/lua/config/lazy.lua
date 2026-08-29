@@ -54,7 +54,6 @@ require("lazy").setup({
     { import = "lazyvim.plugins.extras.dap.core" },
 
     -- Formatting plugins
-    { import = "lazyvim.plugins.extras.lang.typescript.biome" },
     { import = "lazyvim.plugins.extras.formatting.prettier" },
 
     -- Linting plugins
