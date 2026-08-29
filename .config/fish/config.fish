@@ -21,6 +21,13 @@ fish_add_path /usr/local/lib
 alias us="hyprctl switchxkblayout all 0"
 alias lat="hyprctl switchxkblayout all 1"
 
+# Arch keeps the active JDK behind /usr/lib/jvm/default, which archlinux-java
+# repoints. Following the symlink here means a JDK upgrade does not strand
+# JAVA_HOME on a version that no longer exists.
+if test -d /usr/lib/jvm/default
+    set -gx JAVA_HOME /usr/lib/jvm/default
+end
+
 alias md="mkdir"
 alias mdp="mkdir -p"
 
