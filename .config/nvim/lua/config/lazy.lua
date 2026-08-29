@@ -54,6 +54,9 @@ require("lazy").setup({
     { import = "lazyvim.plugins.extras.dap.core" },
 
     -- Formatting plugins
+    -- Gated on a biome.json/biome.jsonc in the project root, so it stays
+    -- out of the way on repositories that format with prettier.
+    { import = "lazyvim.plugins.extras.lang.typescript.biome" },
     { import = "lazyvim.plugins.extras.formatting.prettier" },
 
     -- Linting plugins

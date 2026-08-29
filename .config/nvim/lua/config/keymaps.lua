@@ -33,6 +33,11 @@ vim.keymap.set("n", "<leader>on", "<cmd>Obsidian new<CR>", { desc = "Create New 
 vim.keymap.set("n", "<leader>os", "<cmd>Obsidian search<CR>", { desc = "Search Obsidian" })
 vim.keymap.set("n", "<leader>oq", "<cmd>Obsidian quick_switch<CR>", { desc = "Quick Switch" })
 
+-- LazyDocker in a native LazyVim floating buffer
+vim.keymap.set("n", "<leader>co", function()
+  LazyVim.terminal.open({ "lazydocker" }, { cwd = LazyVim.root(), border = "rounded" })
+end, { desc = "LazyDocker (Containers)" })
+
 ----- OIL -----
 vim.keymap.set("n", "-", "<CMD>Oil<CR>", { desc = "Open parent directory" })
 
