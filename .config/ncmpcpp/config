@@ -1,7 +1,21 @@
-mpd_music_dir = "/home/antonio/MusicSaved/AnicetoMolina/"
-   visualizer_data_setting = "fifo"
-   visualizer_fifo_path = "/tmp/mpd.fifo"
-   visualizer_output_name = "my_fifo"
-   visualizer_sync_interval = "30"
-   visualizer_type = "spectrum"
-   visualizer_look = "▮●"
+mpd_music_dir = ~/Music
+
+# Visualizer — reads the FIFO mirror output declared in mpd.conf.
+# Option names verified against the ncmpcpp 0.10.1 binary: the older
+# visualizer_data_setting / visualizer_fifo_path / visualizer_sync_interval
+# names the Debian config used no longer exist.
+visualizer_data_source = /tmp/mpd.fifo
+visualizer_output_name = my_fifo
+visualizer_in_stereo = yes
+visualizer_type = spectrum
+visualizer_fps = 60
+visualizer_look = ▮●
+visualizer_spectrum_smooth_look = yes
+visualizer_color = cyan, blue, magenta, red, yellow
+
+# Interface
+user_interface = alternative
+playlist_display_mode = columns
+autocenter_mode = yes
+centered_cursor = yes
+progressbar_look = ▄▄
