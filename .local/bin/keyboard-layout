@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# keyboard-layout — cycle or report the active XKB layout.
+#
+#   keyboard-layout toggle    Switch to the next layout on ALL keyboards.
+#   keyboard-layout current   Print the active layout name.
+#
+# "all" matters: switching only the main keyboard leaves an external one on the
+# old layout, which shows up later as random wrong characters from one device.
+
+set -euo pipefail
+
+current() {
+    hyprctl devices -j | jq -r '.keyboards[] | select(.main == true) | .active_keymap'
+}
+
+case "${1:-current}" in
+    toggle)
+        hyprctl switchxkblayout all next >/dev/null
+        # hyprctl returns before the new keymap is reflected in the device list.
+        sleep 0.15
+        notify-send -a keyboard -t 1200 "Keyboard" "$(current)"
+        ;;
+    current)
+        current
+        ;;
+    *)
+        printf 'usage: %s [toggle|current]\n' "${0##*/}" >&2
+        exit 64
+        ;;
+esac

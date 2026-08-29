@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# lock — lock the Hyprland session with hyprlock.
+#
+# Usage:
+#   lock                Lock now.
+#   lock suspend        Lock, then suspend the system.
+#   lock -g 5           Lock with a 5s grace period before a password is required.
+#
+# When hypridle is running it owns the logind lock handler, so the session is
+# locked through `loginctl lock-session`. That keeps logind's idea of the
+# session in sync and prevents a second hyprlock instance. Without hypridle
+# there is no handler, so hyprlock is invoked directly.
+#
+# hyprlock is detached with setsid so closing the terminal that started it
+# cannot SIGHUP the lock screen away.
+
+set -euo pipefail
+
+lock_session() {
+    if pgrep -x hyprlock >/dev/null 2>&1; then
+        return 0
+    fi
+
+    if pgrep -x hypridle >/dev/null 2>&1 && command -v loginctl >/dev/null 2>&1; then
+        loginctl lock-session
+    else
+        setsid -f hyprlock "$@"
+    fi
+}
+
+case "${1:-}" in
+    suspend)
+        shift
+        lock_session "$@"
+        # Let the lock surface map before the display sleeps, otherwise the
+        # unlocked desktop can flash on resume.
+        sleep 0.5
+        systemctl suspend
+        ;;
+    *)
+        lock_session "$@"
+        ;;
+esac

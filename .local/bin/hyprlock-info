@@ -1,0 +1,81 @@
+#!/usr/bin/env bash
+# hyprlock-info — text fragments for the hyprlock HUD labels.
+#
+# Usage: hyprlock-info user|date|battery
+#
+# Emits Pango markup on stdout. hyprlock passes label text through Pango, so
+# any '&', '<' or '>' in the output would have to be escaped; none of the
+# fields below can contain them.
+#
+# The date is translated in-process rather than via LC_TIME because no Spanish
+# locale is generated on this system — LC_TIME=es_AR.UTF-8 silently falls back
+# to English instead of failing, which is worse than not trying.
+
+set -euo pipefail
+
+readonly ACCENT='#7fb4ca'
+readonly DAYS=(LUNES MARTES MIÉRCOLES JUEVES VIERNES SÁBADO DOMINGO)
+readonly MONTHS=(ENERO FEBRERO MARZO ABRIL MAYO JUNIO JULIO AGOSTO
+                 SEPTIEMBRE OCTUBRE NOVIEMBRE DICIEMBRE)
+
+spanish_date() {
+    local dow month day year
+    # %u is 1..7 (Monday..Sunday); arrays are 0-indexed.
+    dow=$(date +%u)
+    # 10# forces base 10 — otherwise 08 and 09 are invalid octal and abort.
+    month=$((10#$(date +%m)))
+    day=$(date +%d)
+    year=$(date +%Y)
+    printf '%s %s %s %s' \
+        "${DAYS[dow - 1]}" "$day" "${MONTHS[month - 1]}" "$year"
+}
+
+battery() {
+    local bat=/sys/class/power_supply/BAT0
+    local capacity status icon
+
+    if [[ ! -r $bat/capacity ]]; then
+        return 0
+    fi
+
+    capacity=$(<"$bat/capacity")
+    status=$(<"$bat/status")
+
+    if [[ $status == Charging || $status == "Not charging" ]]; then
+        icon=$'\Uf0084'   # nf-md-battery_charging
+    elif   ((capacity >= 90)); then icon=$'\Uf0079'   # battery
+    elif   ((capacity >= 70)); then icon=$'\Uf0082'   # battery-80
+    elif   ((capacity >= 50)); then icon=$'\Uf007f'   # battery-50
+    elif   ((capacity >= 30)); then icon=$'\Uf007d'   # battery-30
+    else                            icon=$'\Uf007a'   # battery-alert
+    fi
+
+    printf '%s' "$icon $capacity%"
+}
+
+uptime_short() {
+    # "up 1 hour, 3 minutes" -> "1h 3m"
+    uptime -p | sed -e 's/^up //' \
+                    -e 's/ hours\?/h/' \
+                    -e 's/ minutes\?/m/' \
+                    -e 's/ days\?/d/' \
+                    -e 's/,//g'
+}
+
+case "${1:-}" in
+    user)
+        printf '<span letter_spacing="3000">%s<span foreground="%s">@</span>%s</span>\n' \
+            "$(whoami)" "$ACCENT" "$(uname -n)"
+        ;;
+    date)
+        printf '<span letter_spacing="7000">%s</span>\n' "$(spanish_date)"
+        ;;
+    battery)
+        printf '<span foreground="%s">%s</span>   <span foreground="%s">%s</span>  %s\n' \
+            "$ACCENT" "$(battery)" "$ACCENT" $'\Uf0954' "$(uptime_short)"
+        ;;
+    *)
+        printf 'usage: %s user|date|battery\n' "${0##*/}" >&2
+        exit 64
+        ;;
+esac

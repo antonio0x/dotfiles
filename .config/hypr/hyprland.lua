@@ -111,7 +111,7 @@ hl.env("QT_AUTO_SCREEN_SCALE_FACTOR", "1")
 hl.env("QT_WAYLAND_DISABLE_WINDOWDECORATION", "1")
 
 -- Cursor consistency across GTK, Qt and XWayland clients.
-hl.env("XCURSOR_THEME", "catppuccin-mocha-yellow-cursors")
+hl.env("XCURSOR_THEME", "catppuccin-macchiato-lavender-cursors")
 
 -----------------------
 ----- PERMISSIONS -----
@@ -328,6 +328,10 @@ hl.bind(mainMod .. " + E", hl.dsp.exec_cmd(fileManager))
 hl.bind(mainMod .. " + V", hl.dsp.window.float({ action = "toggle" }))
 hl.bind(mainMod .. " + SHIFT + W", hl.dsp.exec_cmd("wallpaper-picker"))
 
+-- Terminal music player: ncmpcpp over a cava spectrum in one zellij window.
+-- SHIFT is deliberate here; plain SUPER + M exits the Hyprland session.
+hl.bind(mainMod .. " + SHIFT + M", hl.dsp.exec_cmd("music"))
+
 hl.bind(mainMod .. " + R", hl.dsp.exec_cmd(menu))
 hl.bind(mainMod .. " + P", hl.dsp.window.pseudo())
 hl.bind(mainMod .. " + I", hl.dsp.layout("togglesplit")) -- dwindle only
@@ -524,4 +528,15 @@ hl.window_rule({
 
 	move = "20 monitor_h-120",
 	float = true,
+})
+
+-- The terminal music player floats at a fixed size. Tiled, cava's spectrum gets
+-- squeezed to whatever the layout leaves over and stops reading as a graph.
+hl.window_rule({
+	name = "music-player",
+	match = { class = "^com\\.mitchellh\\.ghostty\\.Music$" },
+
+	float = true,
+	size = "1100 700",
+	center = true,
 })

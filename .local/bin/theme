@@ -1,0 +1,479 @@
+#!/usr/bin/env bash
+# theme — switch the desktop palette and shape as two independent axes.
+#
+#   theme list                 Show palettes and shapes.
+#   theme set <palette>        Apply a curated palette.
+#   theme shape <shape>        Apply a shape (geometry, not colour).
+#   theme auto [wallpaper]     Derive a palette from the wallpaper (matugen).
+#   theme current              Show what is active.
+#   theme restore              Re-apply the saved state.
+#
+# One template set serves both engines: matugen is used ONLY to extract colours
+# from an image, which are then written as a normal palette file. That keeps a
+# single rendering path instead of two parallel theming systems.
+
+set -euo pipefail
+
+readonly ROOT="$HOME/.config/theming"
+readonly PALETTES="$ROOT/palettes"
+readonly SHAPES="$ROOT/shapes"
+readonly TEMPLATES="$ROOT/templates"
+readonly STATE="$ROOT/state.conf"
+
+tmp=""
+# `return 0` is load-bearing: under `set -e` an EXIT trap whose last statement
+# fails imposes ITS status on the whole script. Without it every subcommand that
+# never sets $tmp (list, current, cursor list) exited 1 despite succeeding.
+cleanup() { [[ -n ${tmp:-} ]] && rm -rf "$tmp"; return 0; }
+trap cleanup EXIT
+
+die() { printf 'theme: %s\n' "$1" >&2; exit 1; }
+notify() { command -v notify-send >/dev/null && notify-send -a theme "$1" "${2:-}" || true; }
+
+# ---------------------------------------------------------------- colour maths
+
+# Lighten a #rrggbb toward white by a percentage. Used for the bright half of
+# the 16-colour ANSI ramp so palettes only have to declare 12 colours.
+lighten() {
+    local hex=${1#\#} pct=$2 r g b
+    r=$((16#${hex:0:2})); g=$((16#${hex:2:2})); b=$((16#${hex:4:2}))
+    r=$(( r + (255 - r) * pct / 100 ))
+    g=$(( g + (255 - g) * pct / 100 ))
+    b=$(( b + (255 - b) * pct / 100 ))
+    printf '#%02x%02x%02x' "$r" "$g" "$b"
+}
+
+# #rrggbb -> "rgba(r, g, b, a)" for hyprlock, which takes decimal components.
+to_rgba() {
+    local hex=${1#\#} alpha=$2
+    printf 'rgba(%d, %d, %d, %s)' \
+        "$((16#${hex:0:2}))" "$((16#${hex:2:2}))" "$((16#${hex:4:2}))" "$alpha"
+}
+
+# #rrggbb -> "rgba(rrggbbaa)" for Hyprland, which takes packed hex.
+to_hypr() { printf 'rgba(%s%s)' "${1#\#}" "$2"; }
+
+# --------------------------------------------------------------------- cursor
+
+cursor_dirs() { printf '%s\n' "$HOME/.local/share/icons" "$HOME/.icons" /usr/share/icons; }
+
+# A directory is a cursor theme only if it actually contains a cursors/ folder;
+# plain icon themes (hicolor, Adwaita's symbolic set) live in the same place.
+cursor_installed() {
+    local name=$1 d
+    while read -r d; do
+        [[ -d "$d/$name/cursors" ]] && return 0
+    done < <(cursor_dirs)
+    return 1
+}
+
+cursor_list() {
+    local d t
+    while read -r d; do
+        [[ -d $d ]] || continue
+        for t in "$d"/*/; do
+            # `[[ ]] && cmd` returns 1 when the test fails. As the last
+            # statement of the loop that makes the whole function exit 1 under
+            # `set -e`, which silently aborted the caller even though the list
+            # printed fine. The explicit `|| true` keeps the status clean.
+            [[ -d "$t/cursors" ]] && basename "$t" || true
+        done
+    done < <(cursor_dirs) | sort -u
+}
+
+apply_cursor() {
+    # A cursor chosen by hand is a third axis, like shape: it survives palette
+    # switches until `theme cursor auto` clears it. Without this, picking a
+    # cursor and then changing palette would silently throw the choice away.
+    local from_palette=$1 name
+    name=$(state_get cursor "")
+    name=${name:-$from_palette}
+    [[ -n $name ]] || return 0
+
+    if ! cursor_installed "$name"; then
+        printf 'theme: cursor "%s" is not installed, keeping the current one\n' "$name" >&2
+        printf '       available: %s\n' "$(cursor_list | tr '\n' ' ')" >&2
+        return 0
+    fi
+
+    local size; size=$(gsettings get org.gnome.desktop.interface cursor-size 2>/dev/null || echo 24)
+
+    # Three places, because three different clients read three different things:
+    gsettings set org.gnome.desktop.interface cursor-theme "$name" 2>/dev/null || true  # GTK
+    hyprctl setcursor "$name" "$size" >/dev/null 2>&1 || true                            # live, Hyprland
+    # XCURSOR_THEME for XWayland and anything spawned later; startup-only, so it
+    # is written into the config rather than exported here.
+    python3 - "$name" <<'PYEOF'
+import pathlib, re, sys
+name = sys.argv[1]
+p = pathlib.Path.home()/'.config/hypr/hyprland.lua'
+s = p.read_text()
+new = re.sub(r'hl\.env\("XCURSOR_THEME", "[^"]*"\)',
+             f'hl.env("XCURSOR_THEME", "{name}")', s, count=1)
+if new != s:
+    p.write_text(new)
+PYEOF
+}
+
+# Record a hand-picked cursor and apply it immediately.
+cursor_set() {
+    local name=$1
+    cursor_installed "$name" || die "cursor \"$name\" is not installed"
+    # rewrite state with the new override
+    local pal shp
+    pal=$(state_get palette gentleman); shp=$(state_get shape pills)
+    printf 'palette=%s\nshape=%s\ncursor=%s\n' "$pal" "$shp" "$name" > "$STATE"
+    apply_cursor ""
+    notify -a theme "Cursor" "$name" 2>/dev/null || notify "Cursor" "$name"
+    printf 'theme: cursor %s\n' "$name"
+}
+
+# Drop the override so the palette decides again.
+cursor_auto() {
+    local pal shp
+    pal=$(state_get palette gentleman); shp=$(state_get shape pills)
+    printf 'palette=%s\nshape=%s\n' "$pal" "$shp" > "$STATE"
+    apply "$pal" "$shp"
+}
+
+# ------------------------------------------------------------------ rendering
+
+render() {
+    local template=$1 out=$2
+    python3 - "$template" "$out" <<'PY'
+import os, sys, re
+src, dst = sys.argv[1], sys.argv[2]
+text = open(src).read()
+missing = []
+def sub(m):
+    key = m.group(1)
+    val = os.environ.get('TH_' + key)
+    if val is None:
+        missing.append(key)
+        return m.group(0)
+    return val
+out = re.sub(r'\{\{(\w+)\}\}', sub, text)
+if missing:
+    print('theme: unresolved placeholders in %s: %s' % (src, ', '.join(sorted(set(missing)))),
+          file=sys.stderr)
+    sys.exit(1)
+open(dst, 'w').write(out)
+PY
+}
+
+# Replace the region between two markers in a file, leaving the rest untouched.
+replace_block() {
+    local file=$1 begin=$2 end=$3 payload=$4
+    python3 - "$file" "$begin" "$end" "$payload" <<'PY'
+import sys, re
+f, begin, end, payload = sys.argv[1:5]
+s = open(f).read()
+new = open(payload).read().rstrip('\n')
+pat = re.compile(re.escape(begin) + r'.*?' + re.escape(end), re.S)
+if not pat.search(s):
+    print('theme: markers not found in %s' % f, file=sys.stderr)
+    sys.exit(1)
+open(f, 'w').write(pat.sub(lambda _: new, s, count=1))
+PY
+}
+
+# ------------------------------------------------------------------- applying
+
+export_vars() {
+    local pal=$1 shp=$2
+    # shellcheck disable=SC1090
+    # Both files define `name`, so capture the palette's before the shape file
+    # overwrites it -- otherwise the notification reads "Pills - pills".
+    source "$pal"
+    local palette_name=$name
+    source "$shp"
+
+    export TH_base=$base TH_surface=$surface TH_overlay=$overlay
+    export TH_text=$text TH_subtext=$subtext
+    export TH_red=$red TH_green=$green TH_yellow=$yellow
+    export TH_blue=$blue TH_pink=$pink TH_teal=$teal TH_orange=$orange
+
+    # bare (no '#') for ghostty's background/foreground keys
+    export TH_base_bare=${base#\#} TH_text_bare=${text#\#}
+    export TH_yellow_bare=${yellow#\#} TH_overlay_bare=${overlay#\#}
+
+    # bright half of the ANSI ramp
+    local c
+    for c in red green yellow blue pink teal text; do
+        export "TH_${c}_lt=$(lighten "${!c}" 22)"
+    done
+
+    # hyprlock wants decimal rgba()
+    export TH_blue_rgba="$(to_rgba "$blue" 1.0)"
+    export TH_blue_rgba_35="$(to_rgba "$blue" 0.35)"
+    export TH_red_rgba="$(to_rgba "$red" 1.0)"
+    export TH_text_rgba="$(to_rgba "$text" 0.95)"
+    export TH_subtext_rgba="$(to_rgba "$subtext" 0.75)"
+
+    # Hyprland wants packed rgba() with an alpha byte
+    export TH_blue_hypr="$(to_hypr "$blue" ee)"
+    export TH_teal_hypr="$(to_hypr "$teal" ee)"
+    export TH_surface_hypr="$(to_hypr "$surface" aa)"
+
+    # shape
+    export TH_hypr_rounding=$hypr_rounding TH_hypr_gaps_in=$hypr_gaps_in
+    export TH_hypr_gaps_out=$hypr_gaps_out TH_hypr_border_size=$hypr_border_size
+    export TH_bar_background=$bar_background TH_mod_radius=$mod_radius
+    export TH_mod_margin=$mod_margin TH_mod_padding=$mod_padding TH_mod_bg=$mod_bg
+    export TH_mod_radius_sm=$(( mod_radius > 2 ? mod_radius - 2 : 0 ))
+
+    # waybar's @define-color header
+    export TH_PALETTE="@define-color base    $base;
+@define-color surface $surface;
+@define-color overlay $overlay;
+@define-color fg      $text;
+@define-color muted   $subtext;
+@define-color blue    $blue;
+@define-color cyan    $teal;
+@define-color purple  $pink;
+@define-color green   $green;
+@define-color red     $red;
+@define-color yellow  $yellow;
+@define-color orange  $orange;"
+
+    export TH_PALETTE_NAME=$palette_name
+}
+
+apply() {
+    local pal_name=$1 shp_name=$2
+    local pal="$PALETTES/$pal_name.conf" shp="$SHAPES/$shp_name.conf"
+    [[ -f $pal ]] || die "no such palette: $pal_name (try: theme list)"
+    [[ -f $shp ]] || die "no such shape: $shp_name (try: theme list)"
+
+    export_vars "$pal" "$shp"
+    tmp=$(mktemp -d)
+
+    # waybar
+    render "$TEMPLATES/waybar.css" "$HOME/.config/waybar/style.css"
+
+    # hyprlock palette block
+    render "$TEMPLATES/hyprlock-palette.conf" "$tmp/hyprlock"
+    replace_block "$HOME/.config/hypr/hyprlock.conf" \
+        '# THEME:BEGIN' '# THEME:END' "$tmp/hyprlock"
+
+    # hyprland colours + geometry
+    render "$TEMPLATES/hyprland-theme.lua" "$tmp/hypr"
+    replace_block "$HOME/.config/hypr/hyprland.lua" \
+        '-- THEME:BEGIN' '-- THEME:END' "$tmp/hypr"
+
+    # dunst
+    render "$TEMPLATES/dunst-colors.ini" "$tmp/dunst"
+    replace_block "$HOME/.config/dunst/dunstrc" \
+        '# THEME:BEGIN' '# THEME:END' "$tmp/dunst"
+
+    # ghostty
+    render "$TEMPLATES/ghostty-palette" "$tmp/ghostty"
+    replace_block "$HOME/.config/ghostty/config" \
+        '# THEME:BEGIN' '# THEME:END' "$tmp/ghostty"
+
+    # walker -- note the filename is style.css (singular); walker silently
+    # renders unstyled if it cannot find exactly that.
+    mkdir -p "$HOME/.config/walker/themes/active"
+    render "$TEMPLATES/walker.css" "$HOME/.config/walker/themes/active/style.css"
+
+    # gtk
+    render "$TEMPLATES/gtk.css" "$HOME/.config/gtk-3.0/gtk.css"
+    cp "$HOME/.config/gtk-3.0/gtk.css" "$HOME/.config/gtk-4.0/gtk.css"
+
+    # zellij
+    render "$TEMPLATES/zellij-theme.kdl" "$tmp/zellij"
+    replace_block "$HOME/.config/zellij/config.kdl" \
+        '// THEME:BEGIN' '// THEME:END' "$tmp/zellij"
+
+    # cursor: only touched when the palette declares one AND it is installed.
+    apply_cursor "${cursor:-}"
+
+    local cur_override; cur_override=$(state_get cursor "")
+    printf 'palette=%s\nshape=%s\n' "$pal_name" "$shp_name" > "$STATE"
+    [[ -n $cur_override ]] && printf 'cursor=%s\n' "$cur_override" >> "$STATE"
+    reload
+    notify "Theme applied" "$TH_PALETTE_NAME · $shp_name"
+    printf 'theme: %s + %s\n' "$pal_name" "$shp_name"
+}
+
+reload() {
+    hyprctl reload >/dev/null 2>&1 || true
+    pkill -x waybar 2>/dev/null || true
+    sleep 0.4
+    setsid -f waybar >/dev/null 2>&1 || true
+    pkill -x dunst 2>/dev/null || true
+    setsid -f dunst >/dev/null 2>&1 || true
+    # Ghostty reloads its own config on SIGUSR2; running terminals restyle live.
+    pkill -USR2 -x ghostty 2>/dev/null || true
+}
+
+state_get() {
+    local key=$1 fallback=$2
+    [[ -f $STATE ]] || { printf '%s' "$fallback"; return; }
+    local v; v=$(rg -o "^$key=(.*)" -r '$1' "$STATE" 2>/dev/null | head -1)
+    printf '%s' "${v:-$fallback}"
+}
+
+# ----------------------------------------------------------------- subcommands
+
+cmd_list() {
+    printf '\nPALETTES\n'
+    local f
+    for f in "$PALETTES"/*.conf; do
+        ( source "$f"
+          printf '  %-20s %-20s %s %s %s %s %s\n' \
+            "$(basename "$f" .conf)" "$name" "$blue" "$teal" "$green" "$yellow" "$red" )
+    done
+    printf '\nSHAPES\n'
+    for f in "$SHAPES"/*.conf; do
+        ( source "$f"; printf '  %-20s %-12s %s\n' "$(basename "$f" .conf)" "$name" "$desc" )
+    done
+    printf '\nACTIVE: %s + %s\n\n' "$(state_get palette gentleman)" "$(state_get shape pills)"
+}
+
+cmd_auto() {
+    command -v matugen >/dev/null \
+        || die "matugen is not installed -- run: sudo pacman -S matugen"
+
+    local img=${1:-}
+    if [[ -z $img ]]; then
+        img=$(rg -o '^\s*path\s*=\s*(.+)' -r '$1' "$HOME/.config/hypr/hyprpaper.conf" \
+              | head -1 | sd '^\s+|\s+$' '')
+    fi
+    [[ -f $img ]] || die "wallpaper not found: $img"
+
+    # --prefer is REQUIRED: with several candidate source colours and no tty,
+    # matugen refuses to guess and exits non-zero.
+    local json
+    json=$(matugen image "$img" --json hex --dry-run --prefer saturation 2>/dev/null) \
+        || die "matugen could not extract colours from $img"
+
+    printf '%s' "$json" | python3 -c '
+import json, sys, colorsys, pathlib
+
+d = json.load(sys.stdin)["colors"]
+
+def c(name):
+    return d[name]["dark"]["color"]
+
+def hsl(hex_):
+    h = hex_.lstrip("#")
+    r, g, b = (int(h[i:i+2], 16) / 255 for i in (0, 2, 4))
+    return colorsys.rgb_to_hls(r, g, b)
+
+def from_hsl(h, l, s):
+    r, g, b = colorsys.hls_to_rgb(h % 1.0, l, s)
+    return "#%02x%02x%02x" % (round(r*255), round(g*255), round(b*255))
+
+primary = c("primary")
+_, pl, ps = hsl(primary)
+# Material You only yields three accents plus error. Colours that carry MEANING
+# (green = ok, yellow = warning, orange = alert) get a FIXED hue with the
+# wallpaper-derived lightness/saturation: a "green" battery icon rendered purple
+# because the wallpaper is purple is actively misleading.
+l = min(max(pl, 0.55), 0.78)
+s_ = min(max(ps, 0.35), 0.70)
+
+pathlib.Path(sys.argv[1]).write_text(
+f"""name="Auto ({pathlib.Path(sys.argv[2]).stem})"
+base="{c("surface")}"; surface="{c("surface_container")}"; overlay="{c("surface_container_high")}"
+text="{c("on_surface")}"; subtext="{c("outline")}"
+red="{c("error")}"; green="{from_hsl(0.33, l, s_)}"; yellow="{from_hsl(0.13, l, s_)}"
+blue="{primary}"; pink="{c("tertiary")}"; teal="{c("secondary")}"; orange="{from_hsl(0.07, l, s_)}"
+""")
+' "$PALETTES/auto.conf" "$img"
+
+    # Pick the Catppuccin accent whose hue sits closest to the wallpaper's own
+    # primary, so the cursor belongs to the image rather than to a fixed theme.
+    local accent
+    accent=$(python3 - "$PALETTES/auto.conf" <<'PYEOF'
+import colorsys, re, sys
+src = open(sys.argv[1]).read()
+blue = re.search(r'blue="(#[0-9a-fA-F]{6})"', src).group(1).lstrip('#')
+r, g, b = (int(blue[i:i+2], 16) / 255 for i in (0, 2, 4))
+h = colorsys.rgb_to_hls(r, g, b)[0] * 360
+
+# Catppuccin Mocha accents with their measured hues.
+ACCENTS = [
+    ("rosewater", 10), ("flamingo", 0), ("pink", 316), ("mauve", 267),
+    ("red", 343), ("maroon", 350), ("peach", 23), ("yellow", 41),
+    ("green", 115), ("teal", 170), ("sky", 189), ("sapphire", 199),
+    ("blue", 217), ("lavender", 232),
+]
+# Circular distance -- hue 359 and hue 1 are two degrees apart, not 358.
+best = min(ACCENTS, key=lambda a: min(abs(h - a[1]), 360 - abs(h - a[1])))
+print(best[0])
+PYEOF
+)
+    printf 'cursor="catppuccin-mocha-%s-cursors"\n' "$accent" >> "$PALETTES/auto.conf"
+
+    apply auto "$(state_get shape pills)"
+}
+
+cmd_pick() {
+    local kind=${1:-palette} dir choice slug
+    case $kind in
+        palette) dir=$PALETTES ;;
+        shape)   dir=$SHAPES ;;
+        cursor)
+            local list; list=$(cursor_list)
+            [[ -n $list ]] || die "no cursor themes installed"
+            choice=$(printf '%s\n' "$list" | walker --dmenu --placeholder "Cursor") || return 0
+            [[ -n $choice ]] || return 0
+            cursor_set "$choice"
+            return 0
+            ;;
+        *) die "usage: theme pick [palette|shape|cursor]" ;;
+    esac
+
+    # Show "slug -- Pretty Name" so the list is readable, then take field 1
+    # back as the identifier.
+    choice=$(
+        for f in "$dir"/*.conf; do
+            ( source "$f"; printf '%s -- %s\n' "$(basename "$f" .conf)" "$name" )
+        done | walker --dmenu --placeholder "${kind^}"
+    ) || return 0
+    [[ -n $choice ]] || return 0
+
+    slug=${choice%% *}
+    if [[ $kind == palette ]]; then
+        apply "$slug" "$(state_get shape pills)"
+    else
+        apply "$(state_get palette gentleman)" "$slug"
+    fi
+}
+
+# Cycle through palettes in list order. Bound to a key, this is the fastest way
+# to actually SEE the options -- a picker makes you read names, this shows you
+# the thing itself.
+cmd_cycle() {
+    local dir=$PALETTES cur names i n
+    cur=$(state_get palette gentleman)
+    mapfile -t names < <(for f in "$dir"/*.conf; do basename "$f" .conf; done)
+    n=${#names[@]}
+    for i in "${!names[@]}"; do
+        [[ ${names[i]} == "$cur" ]] && break
+    done
+    if [[ ${1:-next} == prev ]]; then i=$(( (i - 1 + n) % n )); else i=$(( (i + 1) % n )); fi
+    apply "${names[i]}" "$(state_get shape pills)"
+}
+
+case "${1:-list}" in
+    list)    cmd_list ;;
+    pick)    cmd_pick "${2:-palette}" ;;
+    cursor)  case "${2:-list}" in
+                 list) cursor_list ;;
+                 auto) cursor_auto ;;
+                 *)    cursor_set "$2" ;;
+             esac ;;
+    next)    cmd_cycle next ;;
+    prev)    cmd_cycle prev ;;
+    set)     [[ $# -ge 2 ]] || die "usage: theme set <palette>"
+             apply "$2" "$(state_get shape pills)" ;;
+    shape)   [[ $# -ge 2 ]] || die "usage: theme shape <shape>"
+             apply "$(state_get palette gentleman)" "$2" ;;
+    auto)    cmd_auto "${2:-}" ;;
+    current) printf '%s + %s\n' "$(state_get palette gentleman)" "$(state_get shape pills)" ;;
+    restore) apply "$(state_get palette gentleman)" "$(state_get shape pills)" ;;
+    *)       die "unknown command: $1 (try: theme list)" ;;
+esac

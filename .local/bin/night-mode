@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+# night-mode — toggle a warm colour temperature on top of hyprsunset's schedule.
+#
+#   night-mode toggle    Flip warm <-> normal.
+#   night-mode on|off
+#   night-mode status    Prints "on" or "off".
+#
+# hyprsunset already shifts temperature by time of day; this is the manual
+# override for the hours in between.
+#
+# State is tracked in a file rather than by reading the daemon: `hyprsunset
+# identity` resets the colour matrix but leaves the stored temperature value
+# unchanged, so querying `temperature` cannot tell warm from neutral.
+
+set -euo pipefail
+
+readonly STATE="${XDG_RUNTIME_DIR:-/tmp}/night-mode.on"
+readonly WARM_TEMP=3400
+readonly WARM_GAMMA=90
+
+hyprsunset_running() { pgrep -x hyprsunset >/dev/null; }
+
+on() {
+    hyprctl hyprsunset temperature "$WARM_TEMP" >/dev/null
+    hyprctl hyprsunset gamma "$WARM_GAMMA" >/dev/null
+    : > "$STATE"
+    notify-send -a night-mode -t 1500 "Night mode ON" "${WARM_TEMP}K"
+}
+
+off() {
+    hyprctl hyprsunset identity >/dev/null
+    hyprctl hyprsunset gamma 100 >/dev/null
+    rm -f "$STATE"
+    notify-send -a night-mode -t 1500 "Night mode OFF" "Back to the schedule"
+}
+
+hyprsunset_running || {
+    notify-send -a night-mode "hyprsunset is not running" 2>/dev/null || true
+    printf 'night-mode: hyprsunset is not running\n' >&2
+    exit 1
+}
+
+case "${1:-toggle}" in
+    toggle) [[ -e $STATE ]] && off || on ;;
+    on)     on ;;
+    off)    off ;;
+    status) [[ -e $STATE ]] && echo on || echo off ;;
+    *)      printf 'usage: %s [toggle|on|off|status]\n' "${0##*/}" >&2; exit 64 ;;
+esac

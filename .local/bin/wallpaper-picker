@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# wallpaper-picker: pick a wallpaper with walker, apply it live via hyprpaper IPC,
+# and persist the choice in hyprpaper.conf so it survives reboot.
+set -euo pipefail
+
+WALL_DIR="$HOME/.config/hypr/wallpapers"
+CONF="$HOME/.config/hypr/hyprpaper.conf"
+
+notify() {
+    command -v notify-send >/dev/null && notify-send "Wallpaper" "$1"
+}
+
+mapfile -t walls < <(find "$WALL_DIR" -maxdepth 1 -type f \
+    \( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.webp' \) \
+    -printf '%f\n' | sort)
+
+if ((${#walls[@]} == 0)); then
+    notify "No images found in $WALL_DIR"
+    exit 1
+fi
+
+# walker prints the selected index (-i); empty output means user dismissed it
+idx="$(printf '%s\n' "${walls[@]}" | walker -d -i -p 'Wallpaper')" || exit 0
+[[ -z "$idx" ]] && exit 0
+
+sel="$WALL_DIR/${walls[$idx]}"
+hyprctl hyprpaper wallpaper ",$sel,cover"
+
+# Persist: update the path inside the hyprpaper >= 0.8 wallpaper block
+sed -i "s|^\(\s*path\s*=\s*\).*|\1$sel|" "$CONF"
+
+# If the ACTIVE palette is the wallpaper-derived one, regenerate it so the
+# desktop follows the new image. A curated palette is left alone -- picking a
+# wallpaper should not silently discard a colour scheme you chose on purpose.
+if [[ "$(theme current 2>/dev/null)" == auto\ * ]]; then
+    theme auto "$sel" >/dev/null 2>&1 || true
+fi
+
+notify "Set to ${walls[$idx]}"

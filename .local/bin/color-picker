@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# color-picker — pick a screen colour, copy it, and show a swatch preview.
+#
+# Usage: color-picker [hex|rgb]     (default: hex)
+#
+# hyprpicker is invoked exactly ONCE and always in hex: it opens an interactive
+# overlay, so a second call would make the user pick a second time. rgb is
+# derived from that single hex value instead.
+#
+# The notification body is a Pango <span> whose background is the picked
+# colour, so the swatch itself is the preview. dunst renders that markup.
+
+set -euo pipefail
+
+format=${1:-hex}
+
+hex=$(hyprpicker --format=hex --lowercase-hex --no-fancy) || exit 0
+[[ -n $hex ]] || exit 0
+
+case $format in
+    hex)
+        value=$hex
+        ;;
+    rgb)
+        # #rrggbb -> rgb(r, g, b)
+        value=$(printf 'rgb(%d, %d, %d)' \
+            "0x${hex:1:2}" "0x${hex:3:2}" "0x${hex:5:2}")
+        ;;
+    *)
+        printf 'usage: %s [hex|rgb]\n' "${0##*/}" >&2
+        exit 64
+        ;;
+esac
+
+printf '%s' "$value" | wl-copy
+notify-send -a color-picker "Copied  $value" \
+    "<span background='$hex'>              </span>"

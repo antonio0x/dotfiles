@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# clipboard-history — pick an entry from cliphist through walker and copy it.
+#
+# Usage:
+#   clipboard-history          Pick an entry and put it back on the clipboard.
+#   clipboard-history wipe     Clear the whole history (asks nothing, so it is
+#                              deliberately not bound to a key).
+#
+# cliphist stores an id-prefixed line per entry; `cliphist decode` turns the
+# selected line back into the original bytes, which is what makes images work.
+
+set -euo pipefail
+
+if [[ ${1:-} == wipe ]]; then
+    cliphist wipe
+    notify-send -a clipboard "Clipboard history cleared"
+    exit 0
+fi
+
+if ! cliphist list | grep -q .; then
+    notify-send -a clipboard "Clipboard history is empty"
+    exit 0
+fi
+
+selection=$(cliphist list | walker --dmenu --placeholder "Clipboard") || exit 0
+
+# walker exits 0 with empty output when dismissed; copying that would silently
+# wipe the real clipboard.
+[[ -n $selection ]] || exit 0
+
+printf '%s' "$selection" | cliphist decode | wl-copy

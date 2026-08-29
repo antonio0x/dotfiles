@@ -1,0 +1,62 @@
+#!/usr/bin/env bash
+# screenshot — Wayland-native screen capture for Hyprland.
+#
+# Usage:
+#   screenshot region     Drag a selection.
+#   screenshot window     Click a window (its real geometry, not a guess).
+#   screenshot screen     The focused output only.
+#
+# Every capture goes to BOTH the clipboard and a dated file, because deciding
+# which one you wanted after the fact is not a thing you can do.
+#
+# grim/slurp talk to wlroots directly instead of going through the desktop
+# portal, so there is no permission dialog and no X11 fallback path.
+
+set -euo pipefail
+
+readonly DIR="${XDG_PICTURES_DIR:-$HOME/Pictures}/Screenshots"
+mkdir -p "$DIR"
+file="$DIR/$(date +%Y-%m-%d_%H-%M-%S).png"
+
+# Freeze the screen while selecting so animations and video don't shift under
+# the cursor. hyprpicker -r is the standard trick; kill it whatever happens.
+freeze() {
+    hyprpicker --render-inactive --no-zoom >/dev/null 2>&1 &
+    FREEZE_PID=$!
+    # Give it a moment to map its overlay, otherwise the freeze misses.
+    sleep 0.2
+}
+unfreeze() {
+    [[ -n ${FREEZE_PID:-} ]] && kill "$FREEZE_PID" 2>/dev/null || true
+}
+trap unfreeze EXIT
+
+case "${1:-region}" in
+    region)
+        freeze
+        geometry=$(slurp -d) || exit 0
+        unfreeze
+        grim -g "$geometry" "$file"
+        ;;
+    window)
+        freeze
+        # Ask Hyprland for real window boxes rather than making the user trace
+        # an outline by hand.
+        geometry=$(hyprctl clients -j \
+            | jq -r '.[] | select(.workspace.id == '"$(hyprctl activeworkspace -j | jq '.id')"')
+                     | "\(.at[0]),\(.at[1]) \(.size[0])x\(.size[1])"' \
+            | slurp -r) || exit 0
+        unfreeze
+        grim -g "$geometry" "$file"
+        ;;
+    screen)
+        grim -o "$(hyprctl activeworkspace -j | jq -r '.monitor')" "$file"
+        ;;
+    *)
+        printf 'usage: %s [region|window|screen]\n' "${0##*/}" >&2
+        exit 64
+        ;;
+esac
+
+wl-copy < "$file"
+notify-send -a screenshot "Screenshot copied" "${file/#$HOME/\~}" -i "$file"

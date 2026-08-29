@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# music: open the terminal player — ncmpcpp over a cava spectrum, in one window.
+#
+# mpd is a daemon, so the library only exists after it has scanned. Starting it
+# and refreshing an empty database here means the window never opens onto an
+# empty queue with no explanation.
+set -euo pipefail
+
+MUSIC_DIR="${XDG_MUSIC_DIR:-$HOME/Music}"
+
+notify() {
+    command -v notify-send >/dev/null && notify-send "Music" "$1"
+}
+
+if ! systemctl --user is-active --quiet mpd.service; then
+    systemctl --user start mpd.service
+    # mpd binds its socket a moment after the unit reports started.
+    for _ in {1..20}; do
+        mpc status >/dev/null 2>&1 && break
+        sleep 0.1
+    done
+fi
+
+if ! mpc status >/dev/null 2>&1; then
+    notify "mpd is not responding. Check: journalctl --user -u mpd -n 20"
+    exit 1
+fi
+
+# An empty database with files on disk means mpd simply has not scanned yet.
+if [[ "$(mpc listall 2>/dev/null | wc -l)" -eq 0 ]]; then
+    if find "$MUSIC_DIR" -type f \
+        \( -iname '*.mp3' -o -iname '*.flac' -o -iname '*.ogg' -o -iname '*.opus' \
+           -o -iname '*.m4a' -o -iname '*.wav' \) -print -quit 2>/dev/null | grep -q .; then
+        mpc update --wait >/dev/null 2>&1 || true
+    else
+        notify "No audio files found in $MUSIC_DIR"
+    fi
+fi
+
+# Opening onto an empty queue looks broken. Seed it from the library when it is
+# empty, but never autoplay: pressing Enter stays the user's decision.
+if [[ "$(mpc playlist 2>/dev/null | wc -l)" -eq 0 ]]; then
+    mpc add / >/dev/null 2>&1 || true
+fi
+
+exec ghostty \
+    --class=com.mitchellh.ghostty.Music \
+    --title=Music \
+    --background-opacity=0.92 \
+    -e zellij --layout music

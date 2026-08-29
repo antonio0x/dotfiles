@@ -16,8 +16,10 @@ fish_add_path /usr/local/lib
 
 # Cambio de distribucion de teclado
 # setxkbmap is X11-only and silently does nothing under Hyprland/Wayland.
-alias lat="hyprctl keyword input:kb_layout latam"
-alias us="hyprctl keyword input:kb_layout us"
+# Indexes follow kb_layout = "us,latam" in hyprland.lua. "all" matters:
+# switching only the main keyboard leaves an external one on the old layout.
+alias us="hyprctl switchxkblayout all 0"
+alias lat="hyprctl switchxkblayout all 1"
 
 alias md="mkdir"
 alias mdp="mkdir -p"
