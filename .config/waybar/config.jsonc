@@ -1,0 +1,217 @@
+{
+    "output": [
+        "eDP-1",
+        "HDMI-A-1"
+    ],
+    "layer": "top",
+    "height": 20,
+    "modules-left": [
+        "custom/arch",
+        "hyprland/workspaces",
+        "mpris"
+    ],
+    "modules-center": [
+        "clock"
+    ],
+    "modules-right": [
+        "tray",
+        "hyprland/submap",
+        "hyprland/language",
+        "idle_inhibitor",
+        "bluetooth",
+        "network",
+        "group/volume",
+        "custom/microphone",
+        "cpu",
+        "memory",
+        "battery",
+        "custom/updates",
+        "custom/notifications",
+        "custom/power"
+    ],
+    "hyprland/window": {
+        "max-length": 50
+    },
+    "hyprland/workspaces": {
+        "format": "{icon}",
+        "all-outputs": true,
+        "active-only": false
+    },
+
+
+    // Active keyboard layout. Without this the only way to tell us from latam
+    // apart is to type a character and see what comes out.
+    "hyprland/language": {
+        "format": "\udb80\udf0c  {}",
+        "format-en": "US",
+        "format-es": "LA",
+        "on-click": "keyboard-layout toggle",
+        "tooltip-format": "{long}"
+    },
+
+    // Toggles hypridle's auto-lock. Press it before a demo or a call so the
+    // screen does not lock mid-sentence; the icon turns gold while active.
+    "idle_inhibitor": {
+        "format": "{icon}",
+        "format-icons": {
+            "activated": "\udb80\udd76",
+            "deactivated": "\udb83\udf35"
+        },
+        "tooltip-format-activated": "Auto-lock OFF (idle inhibited)",
+        "tooltip-format-deactivated": "Auto-lock ON"
+    },
+
+    // Bluetooth. Shows nothing useful until bluetooth.service is enabled;
+    // click opens blueman-manager for pairing.
+    "bluetooth": {
+        "format": "\udb80\udcaf",
+        "format-disabled": "",
+        "format-connected": "\udb80\udcb1 {num_connections}",
+        "tooltip-format": "{controller_alias}\n{status}",
+        "tooltip-format-connected": "{controller_alias}\n{device_enumerate}",
+        "tooltip-format-enumerate-connected": "{device_alias}\t{device_battery_percentage}%",
+        "on-click": "blueman-manager"
+    },
+
+    // Click opens nmtui in a terminal.
+    "network": {
+        "format-wifi": "\udb82\udd28  {signalStrength}%",
+        "format-ethernet": "\udb80\udf18  {ipaddr}",
+        "format-linked": "\udb80\udf18  no IP",
+        "format-disconnected": "\udb83\udc9c  offline",
+        "tooltip-format-wifi": "{essid}  ({signalStrength}%)\n{ipaddr}/{cidr}\n\u2191 {bandwidthUpBytes}  \u2193 {bandwidthDownBytes}",
+        "tooltip-format-ethernet": "{ifname}\n{ipaddr}/{cidr}",
+        "tooltip-format-disconnected": "Disconnected",
+        "interval": 5,
+        "on-click": "ghostty -e nmtui"
+    },
+
+    "tray": {
+        "icon-size": 15,
+        "spacing": 6,
+        "show-passive-items": true
+    },
+    "custom/notifications": {
+        "format": "",
+        "tooltip": false,
+        "on-click": "swaync-client -t",
+        "on-click-right": "swaync-client -C",
+        "exec": "echo",
+        "interval": 3600
+    },
+    "clock": {
+        "format": "󰥔 {:%H:%M  %d.%m.%Y}",
+        "tooltip-format": "{calendar}",
+        "calendar": {
+            "format": {
+                "today": "<span color='#7aa2f7'><b>{}</b></span>"
+            }
+        }
+    },
+    "pulseaudio": {
+        "format": "{icon} {volume}%",
+        "format-muted": "󰖁",
+        "format-icons": {
+            "default": [
+                "",
+                ""
+            ]
+        },
+        "scroll-step": 1,
+        "on-click": "pavucontrol"
+    },
+    "pulseaudio/slider": {
+        "min": 0,
+        "max": 100,
+        "orientation": "horizontal"
+    },
+    "custom/microphone": {
+        "exec": "wpctl get-volume @DEFAULT_AUDIO_SOURCE@ 2>/dev/null | awk '{if ($3 == \"[MUTED]\") print \"\\nMicrophone muted\\nmuted\"; else print \"\\nMicrophone active\\nactive\"}'",
+        "format": "{text}",
+        "hide-empty-text": true,
+        "interval": 2,
+        "on-click": "wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"
+    },
+    "cpu": {
+        "format": " {usage}%",
+        "interval": 5,
+        "tooltip": false
+    },
+    "memory": {
+        "format": "󰍛 {percentage}%",
+        "interval": 10,
+        "tooltip": false
+    },
+    "battery": {
+        "format": "{icon} {capacity}%",
+        "format-charging": "󰂄 {capacity}%",
+        "format-plugged": "󰚥 {capacity}%",
+        "format-icons": [
+            "󰁺",
+            "󰁼",
+            "󰁾",
+            "󰂀",
+            "󰂂"
+        ],
+        "states": {
+            "warning": 30,
+            "critical": 15
+        },
+        "interval": 30,
+        "tooltip-format": "{capacity}% · {time}"
+    },
+    "custom/updates": {
+        "exec": "pacman -Qu 2>/dev/null | awk 'END { if (NR) print NR }'",
+        "format": "󰏗 {text}",
+        "hide-empty-text": true,
+        "interval": 3600,
+        "tooltip-format": "Package updates: {text}",
+        "on-click": "kitty -e paru"
+    },
+    "group/volume": {
+        "orientation": "horizontal",
+        "modules": [
+            "pulseaudio",
+            "pulseaudio/slider"
+        ]
+    },
+    "mpris": {
+        "player": "playerctld",
+        "format": "{status_icon} {player_icon}  {dynamic}",
+        "format-paused": "{status_icon} {player_icon}  {dynamic}",
+        "dynamic-len": 40,
+        "dynamic-order": [
+            "title",
+            "artist"
+        ],
+        "tooltip": true,
+        "tooltip-format": "Title: {title}\nArtist: {artist}\nAlbum: {album}",
+        "player-icons": {
+            "default": "󰎈",
+            "spotify": "",
+            "firefox": "󰈹",
+            "chromium": "",
+            "mpv": "󰐹",
+            "vlc": "󰕼"
+        },
+        "status-icons": {
+            "playing": "󰐊",
+            "paused": "󰏤",
+            "stopped": "󰓛"
+        },
+        "on-click": "playerctl play-pause",
+        "on-click-middle": "playerctl previous",
+        "on-click-right": "playerctl next",
+        "max-length": 45
+    },
+    "custom/arch": {
+        "format": "",
+        "tooltip": false,
+        "on-click": "walker"
+    },
+    "custom/power": {
+        "format": "⏻",
+        "tooltip-format": "Power Menu",
+        "on-click": "wlogout"
+    }
+}

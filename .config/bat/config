@@ -1,0 +1,4 @@
+# Match delta and the terminal: base16 draws from the shell's ANSI palette.
+--theme="base16"
+--style="numbers,changes,header"
+--italic-text=always

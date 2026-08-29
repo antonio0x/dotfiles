@@ -1,0 +1,396 @@
+{{PALETTE}}
+
+* {
+    font-family: "JetBrainsMono Nerd Font Propo";
+    font-size: 13px;
+    font-weight: 600;
+    border: none;
+    min-height: 0;
+}
+
+window#waybar {
+    background: {{bar_background}};
+    color: @fg;
+}
+
+/* =====================
+   DEFAULT MODULE STYLE
+===================== */
+
+#clock,
+#custom-arch,
+#workspaces {
+    background: {{mod_bg}};
+    border-radius: {{mod_radius}}px;
+    padding: 3px 10px;
+    margin: {{mod_margin}};
+    border: 1px solid transparent;
+    transition: all .25s ease;
+}
+
+/* =====================
+   RIGHT MODULE GROUP
+===================== */
+
+#pulseaudio,
+#pulseaudio-slider,
+#custom-microphone,
+#language,
+#bluetooth,
+#idle_inhibitor,
+#network,
+#cpu,
+#memory,
+#battery,
+#custom-updates,
+#submap,
+#tray,
+#custom-notifications,
+#custom-power {
+    background: {{mod_bg}};
+    border-radius: {{mod_radius}}px;
+    margin: {{mod_margin}};
+    border: 1px solid transparent;
+    transition: all .25s ease;
+}
+
+/* Volume */
+
+#pulseaudio {
+    color: @cyan;
+    border-radius: {{mod_radius}}px 0 0 {{mod_radius}}px;
+    padding: 3px 6px 3px 10px;
+    margin-right: 0;
+}
+
+#pulseaudio-slider {
+    border-radius: 0 {{mod_radius}}px {{mod_radius}}px 0;
+    padding: 0 10px 0 4px;
+    margin-left: 0;
+}
+
+#pulseaudio-slider slider {
+    opacity: 0;
+}
+
+#pulseaudio-slider trough {
+    min-height: 6px;
+    min-width: 70px;
+    border-radius: {{mod_radius}}px;
+    background: #263356;
+}
+
+#pulseaudio-slider highlight {
+    background: @blue;
+    border-radius: {{mod_radius}}px;
+}
+
+/* Microphone */
+
+#custom-microphone {
+    padding: 3px 8px;
+}
+
+#custom-microphone.active {
+    color: @green;
+}
+
+#custom-microphone.muted {
+    color: @red;
+}
+
+/* Keyboard layout */
+
+#language {
+    padding: 3px 8px;
+    color: @cyan;
+}
+
+/* Idle inhibitor -- muted when auto-lock is normal, gold when suppressed, so
+   an accidentally-left-on inhibitor is visible rather than silent. */
+
+#idle_inhibitor {
+    padding: 3px 9px;
+    color: @muted;
+}
+
+#idle_inhibitor.activated {
+    color: @yellow;
+}
+
+/* Bluetooth */
+
+#bluetooth {
+    padding: 3px 8px;
+    color: @purple;
+}
+
+#bluetooth.disabled,
+#bluetooth.off {
+    color: @muted;
+}
+
+/* Network */
+
+#network {
+    padding: 3px 8px;
+    color: @blue;
+}
+
+#network.disconnected,
+#network.linked {
+    color: @red;
+}
+
+/* System */
+
+#cpu,
+#memory {
+    padding: 3px 8px;
+}
+
+#cpu {
+    color: @purple;
+}
+
+#memory {
+    color: @green;
+}
+
+/* Battery */
+
+#battery {
+    padding: 3px 8px;
+    color: @green;
+}
+
+#battery.charging:not(.plugged),
+#battery.plugged {
+    color: @cyan;
+}
+
+#battery.warning {
+    color: @yellow;
+}
+
+#battery.critical:not(.charging) {
+    color: @red;
+    animation: blink-critical 1s steps(2) infinite;
+}
+
+@keyframes blink-critical {
+    to {
+        color: #06080f;
+        background: @red;
+    }
+}
+
+/* Updates */
+
+#custom-updates {
+    color: @yellow;
+    padding: 3px 8px;
+}
+
+/* Hyprland submap */
+
+#submap {
+    background: @red;
+    color: #06080f;
+    padding: 3px 10px;
+}
+
+/* System tray */
+
+#tray {
+    padding: 3px 8px;
+}
+
+/* Notifications */
+
+#custom-notifications {
+    color: @yellow;
+    font-size: 15px;
+    padding: 3px 10px;
+}
+
+/* Power */
+
+#custom-power {
+    color: @red;
+    font-size: 16px;
+    padding: 3px 10px;
+}
+
+/* =====================
+   HOVER
+===================== */
+
+#custom-arch:hover,
+#clock:hover,
+#pulseaudio:hover,
+#pulseaudio-slider:hover,
+#custom-microphone:hover,
+#language:hover,
+#bluetooth:hover,
+#idle_inhibitor:hover,
+#network:hover,
+#cpu:hover,
+#memory:hover,
+#battery:hover,
+#custom-updates:hover,
+#submap:hover,
+#custom-notifications:hover,
+#custom-power:hover {
+    background: linear-gradient(90deg,
+        rgba(22,30,52,.98),
+        rgba(38,51,86,.98));
+    border-color: rgba(127,180,202,.45);
+}
+
+#workspaces button:hover {
+    background: rgba(127, 180, 202, .16);
+}
+
+/* =====================
+   ARCH
+===================== */
+
+#custom-arch {
+    color: @blue;
+    font-size: 17px;
+    padding: 3px 12px;
+}
+
+#custom-arch:hover {
+    color: @cyan;
+}
+
+/* =====================
+   WORKSPACES
+===================== */
+
+#workspaces {
+    padding: 0 6px;
+}
+
+#workspaces button {
+    color: @muted;
+    background: transparent;
+    border-radius: {{mod_radius_sm}}px;
+    margin: 2px;
+    padding: 2px 8px;
+    transition: all .2s ease;
+}
+
+#workspaces button.active {
+    background: @blue;
+    color: #06080f;
+}
+
+#workspaces button.urgent {
+    background: @red;
+    color: #06080f;
+}
+
+/* =====================
+   CLOCK
+===================== */
+
+#clock {
+    color: @cyan;
+}
+
+/* =====================
+   MPRIS
+===================== */
+
+#mpris {
+    background: linear-gradient(90deg,
+        rgba(11,15,26,.98),
+        rgba(16,22,38,.98));
+
+    color: @fg;
+
+    border-radius: {{mod_radius}}px;
+
+    padding: 3px 12px;
+
+    margin: {{mod_margin}};
+
+    border: 1px solid rgba(127,180,202,.18);
+
+    transition: all .25s ease;
+}
+
+#mpris:hover {
+    background: linear-gradient(90deg,
+        rgba(22,30,52,.98),
+        rgba(38,51,86,.98));
+
+    border-color: rgba(127,180,202,.45);
+}
+
+/* Playing */
+
+#mpris.playing {
+    color: @green;
+}
+
+/* Paused */
+
+#mpris.paused {
+    color: @muted;
+    opacity: .75;
+}
+
+/* Stopped */
+
+#mpris.stopped {
+    color: @muted;
+    opacity: .55;
+}
+
+/* Spotify */
+
+#mpris.spotify {
+    color: #1DB954;
+}
+
+/* Firefox */
+
+#mpris.firefox {
+    color: #ffe066;
+}
+
+/* Chromium */
+
+#mpris.chromium {
+    color: @blue;
+}
+
+/* VLC */
+
+#mpris.vlc {
+    color: #ffe066;
+}
+
+/* MPV */
+
+#mpris.mpv {
+    color: @purple;
+}
+
+/* =====================
+   TOOLTIPS
+===================== */
+
+tooltip {
+    background: #06080f;
+    border-radius: {{mod_radius}}px;
+    border: 1px solid rgba(127, 180, 202, .25);
+}
+
+tooltip label {
+    color: @fg;
+}

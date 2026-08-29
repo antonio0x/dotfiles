@@ -1,0 +1,24 @@
+// dev — default development layout.
+//
+// A wide editor pane on top, and a shell plus a git pane sharing the bottom
+// third. lazygit gets its own pane because reaching for it is the single most
+// frequent context switch in a working session.
+layout {
+    pane size=1 borderless=true {
+        plugin location="zellij:tab-bar"
+    }
+
+    pane split_direction="vertical" {
+        pane size="70%" name="editor"
+        pane split_direction="horizontal" {
+            pane name="shell"
+            pane name="git" {
+                command "lazygit"
+            }
+        }
+    }
+
+    pane size=2 borderless=true {
+        plugin location="zellij:status-bar"
+    }
+}
