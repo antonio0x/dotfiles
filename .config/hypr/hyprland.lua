@@ -537,6 +537,6 @@ hl.window_rule({
 	match = { class = "^com\\.mitchellh\\.ghostty\\.Music$" },
 
 	float = true,
-	size = "1100 700",
+	size = "1400 900",
 	center = true,
 })

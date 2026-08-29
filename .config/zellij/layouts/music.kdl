@@ -1,16 +1,20 @@
-// music — a full-screen player: the ncmpcpp library and queue on top, cava's
-// spectrum across the bottom.
+// music — a full-screen player: the ncmpcpp queue on top, cava's spectrum
+// across the bottom.
+//
+// The spectrum gets the larger half deliberately. It is the thing worth
+// looking at, and cava's bars are drawn in terminal rows: give the pane fewer
+// rows and the bars lose resolution, not just height.
 //
 // Both panes are borderless and the tab/status bars are dropped, so the whole
 // window reads as one instrument panel rather than a terminal with things in
 // it. ncmpcpp owns the focus, so its keys work the moment the window opens.
 layout {
     pane split_direction="horizontal" {
-        pane size="72%" borderless=true focus=true name="player" {
+        pane size="45%" borderless=true focus=true name="player" {
             command "ncmpcpp"
             args "--screen" "playlist"
         }
-        pane size="28%" borderless=true name="spectrum" {
+        pane size="55%" borderless=true name="spectrum" {
             command "cava"
         }
     }
