@@ -29,3 +29,11 @@ type = "pane"
 command = "lazygit"
 description = "run lazygit"
 
+[[keys.command]]
+key = "prefix+alt+w"
+type = "pane"
+command = "claude-work"
+description = "Claude Code (work account)"
+
+[experimental]
+kitty_graphics = true
