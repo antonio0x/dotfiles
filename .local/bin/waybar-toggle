@@ -12,8 +12,18 @@
 #
 # setsid detaches the new process, otherwise the bar dies with whatever shell
 # Hyprland used to run this script.
+#
+# XDG_CONFIG_HOME is set explicitly because waybar's config expands it inside
+# its `include` paths. Without it those includes silently resolve to nothing,
+# waybar falls back to its built-in module defaults, and the bar comes up with
+# bare numbers and no icons -- CPU and RAM as two anonymous percentages,
+# "deactivated" where an icon belongs. HyDE exports it into the session, but
+# this script must not depend on the environment of whoever calls it.
 
 set -euo pipefail
+
+export XDG_CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
+export XDG_DATA_HOME="${XDG_DATA_HOME:-$HOME/.local/share}"
 
 if pgrep -x waybar >/dev/null 2>&1; then
     pkill -x waybar
