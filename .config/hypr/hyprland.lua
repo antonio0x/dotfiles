@@ -66,7 +66,9 @@ hl.on("hyprland.start", function()
 	-- Lanzar utilidades
 	hl.exec_cmd("waybar &")
 	hl.exec_cmd("dunst &")
-	hl.exec_cmd("walker &")
+	-- walker 2.x exits immediately when launched plain, so every SUPER+R was
+	-- cold-starting the binary. Service mode keeps it resident and instant.
+	hl.exec_cmd("walker --gapplication-service &")
 	hl.exec_cmd("elephant &")
 	-- Flameshot daemon -- this is what puts the icon in the waybar tray. v14 is
 	-- built against Qt6 with native Wayland support and captures through the
@@ -111,7 +113,7 @@ hl.env("QT_AUTO_SCREEN_SCALE_FACTOR", "1")
 hl.env("QT_WAYLAND_DISABLE_WINDOWDECORATION", "1")
 
 -- Cursor consistency across GTK, Qt and XWayland clients.
-hl.env("XCURSOR_THEME", "catppuccin-macchiato-lavender-cursors")
+hl.env("XCURSOR_THEME", "catppuccin-latte-blue-cursors")
 
 -----------------------
 ----- PERMISSIONS -----
@@ -146,9 +148,9 @@ local theme = {
 	gaps_out    = 24,
 	border_size = 2,
 	rounding    = 16,
-	active_a    = "rgba(83d2e4ee)",
-	active_b    = "rgba(b2cbd1ee)",
-	inactive    = "rgba(1b2122aa)",
+	active_a    = "rgba(a2c9fdee)",
+	active_b    = "rgba(bbc7dbee)",
+	inactive    = "rgba(1d2024aa)",
 }
 -- THEME:END
 
@@ -320,10 +322,15 @@ hl.bind(mainMod .. " + Return", hl.dsp.exec_cmd(terminal))
 hl.bind(mainMod .. " + W", hl.dsp.exec_cmd(browser))
 local closeWindowBind = hl.bind(mainMod .. " + C", hl.dsp.window.close())
 -- closeWindowBind:set_enabled(false)
-hl.bind(
-	mainMod .. " + M",
-	hl.dsp.exec_cmd("command -v hyprshutdown >/dev/null 2>&1 && hyprshutdown || hyprctl dispatch exit")
-)
+-- Session exit. wlogout was never installed, so this fell through to
+-- `hyprctl dispatch exit` and killed the session with no confirmation. It now
+-- opens `power-menu`, a walker picker (lock / suspend / logout / reboot /
+-- shutdown) built on the same pattern as the other pickers here -- no new
+-- package, and nothing destructive one keystroke away.
+hl.bind(mainMod .. " + SHIFT + Q", hl.dsp.exec_cmd("power-menu"))
+
+-- Same menu on a single-letter key, for when both hands are on the keyboard.
+hl.bind(mainMod .. " + X", hl.dsp.exec_cmd("power-menu"))
 hl.bind(mainMod .. " + E", hl.dsp.exec_cmd(fileManager))
 hl.bind(mainMod .. " + V", hl.dsp.window.float({ action = "toggle" }))
 hl.bind(mainMod .. " + SHIFT + W", hl.dsp.exec_cmd("wallpaper-picker"))
@@ -336,15 +343,48 @@ hl.bind(mainMod .. " + R", hl.dsp.exec_cmd(menu))
 hl.bind(mainMod .. " + P", hl.dsp.window.pseudo())
 hl.bind(mainMod .. " + I", hl.dsp.layout("togglesplit")) -- dwindle only
 
+-- Fullscreen. There was no fullscreen bind at all: pseudo (SUPER + P),
+-- togglesplit (SUPER + I) and float (SUPER + V) were the only window states
+-- reachable from the keyboard. "fullscreen" takes the whole monitor; "maximized"
+-- fills the usable area instead, so waybar and the gaps stay visible.
+hl.bind(mainMod .. " + F", hl.dsp.window.fullscreen({ mode = "fullscreen", action = "toggle" }))
+hl.bind(mainMod .. " + SHIFT + F", hl.dsp.window.fullscreen({ mode = "maximized", action = "toggle" }))
+
+-- Pin a floating window so it follows you across workspaces.
+hl.bind(mainMod .. " + SHIFT + P", hl.dsp.window.pin())
+
 -- Move focus with mainMod + arrow keys
+-- A homogeneous hjkl row: every direction costs the same one modifier. The lock
+-- used to hold SUPER+L, which pushed "focus right" onto SUPER+ALT+L and made one
+-- of the four directions cost an extra key.
 hl.bind(mainMod .. " + H", hl.dsp.focus({ direction = "left" }))
-hl.bind(mainMod .. " + ALT + L", hl.dsp.focus({ direction = "right" }))
-hl.bind(mainMod .. " + K", hl.dsp.focus({ direction = "up" }))
 hl.bind(mainMod .. " + J", hl.dsp.focus({ direction = "down" }))
-hl.bind(mainMod .. " + L", hl.dsp.exec_cmd("lock"))
+hl.bind(mainMod .. " + K", hl.dsp.focus({ direction = "up" }))
+hl.bind(mainMod .. " + L", hl.dsp.focus({ direction = "right" }))
+
+-- Move the focused window along the same row, one SHIFT away from the focus
+-- keys. This only existed inside the `manage` submap, which made the most
+-- common window operation a two-step. SHIFT + L is deliberately absent: it is
+-- the lock, and the submap still covers "move right".
+hl.bind(mainMod .. " + SHIFT + H", hl.dsp.window.move({ direction = "left" }))
+hl.bind(mainMod .. " + SHIFT + J", hl.dsp.window.move({ direction = "down" }))
+hl.bind(mainMod .. " + SHIFT + K", hl.dsp.window.move({ direction = "up" }))
+
+-- Back to the window you came from -- the alt-tab of a tiling WM.
+hl.bind(mainMod .. " + Tab", hl.dsp.focus({ last = true }))
+
+hl.bind(mainMod .. " + SHIFT + L", hl.dsp.exec_cmd("lock"))
 
 -- Clipboard history picker (cliphist through walker's dmenu mode).
 hl.bind(mainMod .. " + SHIFT + V", hl.dsp.exec_cmd("clipboard-history"))
+
+-- Walker providers that were already configured but had no key: the window
+-- switcher, the symbol/emoji picker and the bluetooth device list. Each one is
+-- reachable by typing its prefix into SUPER + R ($ . and the provider list),
+-- but a direct key skips the two-step.
+hl.bind(mainMod .. " + SHIFT + Return", hl.dsp.exec_cmd("walker --provider windows"))
+hl.bind(mainMod .. " + SHIFT + E", hl.dsp.exec_cmd("walker --provider symbols"))
+hl.bind(mainMod .. " + SHIFT + B", hl.dsp.exec_cmd("walker --provider bluetooth"))
 
 -- Screen colour picker; copies hex and previews the swatch in a notification.
 hl.bind(mainMod .. " + SHIFT + C", hl.dsp.exec_cmd("color-picker"))
@@ -403,6 +443,21 @@ end)
 -- Manual warm-screen override on top of hyprsunset's schedule.
 hl.bind(mainMod .. " + N", hl.dsp.exec_cmd("night-mode toggle"))
 
+-- Notifications. dunst is the daemon here, so dunstctl is the whole control
+-- surface: pop the last notification back up, clear the stack, or mute it.
+hl.bind(mainMod .. " + SHIFT + N", hl.dsp.exec_cmd("dunstctl history-pop"))
+hl.bind(mainMod .. " + CTRL + N", hl.dsp.exec_cmd("dunstctl close-all"))
+hl.bind(mainMod .. " + ALT + N", hl.dsp.exec_cmd("dunstctl set-paused toggle"))
+
+-- Obsidian: the vault is wired into Neovim with its own keymap set, so the app
+-- earns a key of its own instead of a launcher round-trip.
+hl.bind(mainMod .. " + O", hl.dsp.exec_cmd("obsidian"))
+
+-- Hide waybar for a screenshot or a recording. The documented `killall -SIGUSR1
+-- waybar` does nothing on 0.15.0 -- the layer surface stays mapped at full size
+-- -- so the script stops and starts the bar instead.
+hl.bind(mainMod .. " + B", hl.dsp.exec_cmd("waybar-toggle"))
+
 -- Cycle keyboard layout (us <-> latam). "all" covers every attached keyboard,
 -- so the laptop board and an external one never drift out of sync.
 hl.bind(mainMod .. " + SPACE", hl.dsp.exec_cmd("keyboard-layout toggle"))
@@ -454,12 +509,12 @@ hl.bind(
 hl.bind(
 	"XF86AudioMute",
 	hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"),
-	{ locked = true, repeating = true }
+	{ locked = true }
 )
 hl.bind(
 	"XF86AudioMicMute",
 	hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"),
-	{ locked = true, repeating = true }
+	{ locked = true }
 )
 hl.bind("XF86MonBrightnessUp", hl.dsp.exec_cmd("brightnessctl -e4 -n2 set 5%+"), { locked = true, repeating = true })
 hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd("brightnessctl -e4 -n2 set 5%-"), { locked = true, repeating = true })
