@@ -4,36 +4,40 @@
 # Usage:
 #   waybar-toggle       Toggle the bar.
 #
-# The documented way to do this is `killall -SIGUSR1 waybar`, but waybar 0.15.0
-# keeps the layer surface mapped at its full size when it gets that signal --
-# `hyprctl layers` still reports 1920x50 either way, and the bar never leaves the
-# screen. Setting on-sigusr1 explicitly does not change it. So the bar is stopped
-# and started instead: it costs a redraw, and it actually works.
+# This goes through HyDE's systemd unit instead of killing the process itself,
+# and that is the whole point of the script.
 #
-# setsid detaches the new process, otherwise the bar dies with whatever shell
-# Hyprland used to run this script.
+# HyDE runs waybar as a transient unit with Restart=always, registered by
+# `waybar.py --watch`. Every layout or style switch ends in restart_waybar(),
+# which sends SIGUSR2 to reload -- and waybar 0.15.0 dies on that signal.
+# Under the unit systemd brings it back in a second with the new config, so the
+# switch works and you see at most a flicker.
 #
-# XDG_CONFIG_HOME is set explicitly because waybar's config expands it inside
-# its `include` paths. Without it those includes silently resolve to nothing,
-# waybar falls back to its built-in module defaults, and the bar comes up with
-# bare numbers and no icons -- CPU and RAM as two anonymous percentages,
-# "deactivated" where an icon belongs. HyDE exports it into the session, but
-# this script must not depend on the environment of whoever calls it.
+# A bar started with a bare `pkill` + `setsid` is outside that unit. Nothing
+# supervises it, so the next layout switch kills it for good and leaves an
+# empty strip. That is what this script used to do, and it is why the bar
+# "broke every time the layout changed".
+#
+# The unit is transient, so it cannot be restarted once stopped: bringing the
+# bar back means asking waybar.py to register it again.
 
 set -euo pipefail
 
 export XDG_CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
 export XDG_DATA_HOME="${XDG_DATA_HOME:-$HOME/.local/share}"
 
-# HyDE's layout stylesheets reach the real rules through a relative
-# `@import "defaults.css"`, and GTK resolves that against the working directory
-# rather than the importing file. Started from anywhere else the import is
-# dropped without an error and the bar renders completely empty.
-styles_dir="$XDG_DATA_HOME/waybar/styles"
-[ -d "$styles_dir" ] && cd "$styles_dir"
+unit="hyde-${XDG_SESSION_DESKTOP:-Hyprland}-bar.service"
 
-if pgrep -x waybar >/dev/null 2>&1; then
-    pkill -x waybar
-else
-    setsid -f waybar >/dev/null 2>&1
+if systemctl --user --quiet is-active "$unit" 2>/dev/null; then
+    systemctl --user stop "$unit"
+    exit 0
 fi
+
+# Clear a failed state left by an earlier crash, or `start` refuses to run.
+systemctl --user reset-failed "$unit" >/dev/null 2>&1 || true
+
+# Any copy running outside the unit would make waybar.py think the bar is
+# already up and register nothing.
+pkill -x waybar >/dev/null 2>&1 || true
+
+exec hyde-shell waybar --watch
