@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# ensure-daemon — start a daemon only if it is not already running.
+#
+# Usage:
+#   ensure-daemon <pgrep-pattern> -- <command...>
+#   ensure-daemon -f <pgrep -f pattern> -- <command...>
+#
+# HyDE starts most session daemons as systemd units from its own
+# hyprland.start handler, which is registered by the loader at the top of
+# hyprland.lua and therefore runs before this file's handler. When that works
+# this script is a no-op; when it does not -- a missing backend, a unit that
+# exits, a HyDE update that drops one -- the daemon still comes up instead of
+# being silently absent for the whole session.
+#
+# The wait exists because HyDE's units need a moment to appear: checking once
+# immediately would race them and start a second copy of everything.
+
+set -euo pipefail
+
+full=0
+if [[ ${1:-} == "-f" ]]; then
+    full=1
+    shift
+fi
+
+pattern=$1
+shift
+[[ ${1:-} == "--" ]] && shift
+
+running() {
+    if ((full)); then
+        pgrep -f -- "$pattern" >/dev/null 2>&1
+    else
+        pgrep -x -- "$pattern" >/dev/null 2>&1
+    fi
+}
+
+for _ in {1..12}; do
+    running && exit 0
+    sleep 0.5
+done
+
+exec "$@"

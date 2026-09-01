@@ -1,3 +1,22 @@
+-- HyDE loader. This must stay at the very top of the file.
+--
+-- HyDE's engine lives in ~/.local/share/hypr/hyde.lua and is reinstalled on
+-- every HyDE update; nothing in this file is ever overwritten by it. Loading it
+-- here brings up HyDE's binds, window rules, animations and workflows first,
+-- and everything below overrides them -- which is how HyDE expects a user
+-- config to sit. A bind counts as the same one only when its flags match, so
+-- an override needs the same flag table, not just the same keys.
+if not hyde then
+	local share = os.getenv("XDG_DATA_HOME") or (os.getenv("HOME") .. "/.local/share")
+	local entry = share .. "/hypr/hyde.lua"
+	local handle = io.open(entry, "r")
+	if not handle then
+		error("HyDE is not installed at " .. entry .. ". Run install.sh -r, or remove this block.")
+	end
+	handle:close()
+	dofile(entry)
+end
+
 -- This is an example Hyprland Lua config file.
 -- Refer to the wiki for more information.
 -- https://wiki.hypr.land/Configuring/Start/
@@ -63,35 +82,40 @@ hl.on("hyprland.start", function()
 	hl.exec_cmd("gsettings set org.gnome.desktop.interface color-scheme 'prefer-dark'")
 	hl.exec_cmd("gsettings set org.gnome.desktop.interface gtk-theme 'Adwaita-dark'")
 
-	-- Lanzar utilidades
-	hl.exec_cmd("waybar &")
-	hl.exec_cmd("dunst &")
+	-- Only what HyDE does NOT already start.
+	--
+	-- HyDE's start_up.lua launches the bar, dunst, the wallpaper daemon,
+	-- hypridle, hyprsunset, both cliphist watchers, wl-clip-persist, the polkit
+	-- agent and the bluetooth applet -- each as its own systemd unit through
+	-- `hyde-shell app`. Starting them here as well produced two of everything:
+	-- two waybars fighting for the same layer, two dunst instances racing for the
+	-- notification bus, duplicate clipboard entries. The list HyDE owns is in
+	-- ~/.local/share/hypr/lua/variables.lua under `hc.start.*`.
+
 	-- walker 2.x exits immediately when launched plain, so every SUPER+R was
 	-- cold-starting the binary. Service mode keeps it resident and instant.
 	hl.exec_cmd("walker --gapplication-service &")
-	hl.exec_cmd("elephant &")
+
+	-- elephant is walker's backend: without it every provider returns nothing.
+	hl.exec_cmd("systemctl --user start elephant.service")
+
 	-- Flameshot daemon -- this is what puts the icon in the waybar tray. v14 is
 	-- built against Qt6 with native Wayland support and captures through the
 	-- Hyprland portal, so it does not need XWayland here.
 	hl.exec_cmd("flameshot &")
-	hl.exec_cmd("hyprpaper &")
-	hl.exec_cmd("hypridle &")
 
-	-- Polkit authentication agent. Without it, any GUI app that needs elevated
-	-- privileges (disk mounts, package frontends, gparted) fails silently with
-	-- no prompt at all -- polkitd is running, but nothing is there to ask.
-	hl.exec_cmd("/usr/lib/polkit-kde-authentication-agent-1 &")
-
-	-- Clipboard history. Two watchers: wl-paste only reports one MIME class per
-	-- invocation, so text and images each need their own.
-	hl.exec_cmd("wl-paste --type text --watch cliphist store &")
-	hl.exec_cmd("wl-paste --type image --watch cliphist store &")
-
-	-- Colour temperature by time of day (profiles in hyprsunset.conf).
-	hl.exec_cmd("hyprsunset &")
-
-	-- Bluetooth tray applet. Needs the bluetooth.service enabled to do anything.
-	hl.exec_cmd("blueman-applet &")
+	-- Safety net for the daemons HyDE is supposed to own. `hyprctl reload` does
+	-- not re-fire hyprland.start, so HyDE's startup could not be verified from a
+	-- running session -- and a first login with no clipboard, no notifications
+	-- and no idle lock is not a thing to find out about afterwards. Each of these
+	-- exits immediately when HyDE already brought the daemon up.
+	hl.exec_cmd("ensure-daemon dunst -- dunst")
+	hl.exec_cmd("ensure-daemon hypridle -- hypridle")
+	hl.exec_cmd("ensure-daemon hyprsunset -- hyprsunset")
+	hl.exec_cmd("ensure-daemon blueman-applet -- blueman-applet")
+	hl.exec_cmd("ensure-daemon -f 'polkit.*authentication-agent' -- /usr/lib/polkit-kde-authentication-agent-1")
+	hl.exec_cmd("ensure-daemon -f 'wl-paste --type text' -- wl-paste --type text --watch cliphist store")
+	hl.exec_cmd("ensure-daemon -f 'wl-paste --type image' -- wl-paste --type image --watch cliphist store")
 end)
 
 -------------------------------
@@ -148,8 +172,8 @@ local theme = {
 	gaps_out    = 24,
 	border_size = 2,
 	rounding    = 16,
-	active_a    = "rgba(a2c9fdee)",
-	active_b    = "rgba(bbc7dbee)",
+	active_a    = "rgba(a0cafdee)",
+	active_b    = "rgba(bac8dbee)",
 	inactive    = "rgba(1d2024aa)",
 }
 -- THEME:END
@@ -298,11 +322,9 @@ hl.config({
 	},
 })
 
-hl.gesture({
-	fingers = 3,
-	direction = "horizontal",
-	action = "workspace",
-})
+-- The 3-finger horizontal swipe now comes from HyDE with the same effect.
+-- Declaring it here as well made Hyprland warn that one gesture shadows the
+-- other, and the duplicate was the one being discarded.
 
 -- Example per-device config
 -- See https://wiki.hypr.land/Configuring/Advanced-and-Cool/Devices/ for more
