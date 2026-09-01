@@ -25,6 +25,13 @@ set -euo pipefail
 export XDG_CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
 export XDG_DATA_HOME="${XDG_DATA_HOME:-$HOME/.local/share}"
 
+# HyDE's layout stylesheets reach the real rules through a relative
+# `@import "defaults.css"`, and GTK resolves that against the working directory
+# rather than the importing file. Started from anywhere else the import is
+# dropped without an error and the bar renders completely empty.
+styles_dir="$XDG_DATA_HOME/waybar/styles"
+[ -d "$styles_dir" ] && cd "$styles_dir"
+
 if pgrep -x waybar >/dev/null 2>&1; then
     pkill -x waybar
 else
