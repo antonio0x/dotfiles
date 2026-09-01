@@ -4,6 +4,11 @@
         "HDMI-A-1"
     ],
     "layer": "top",
+    // waybar 0.15.0 ignores the SIGUSR1 toggle here -- the layer surface stays
+    // mapped at full size -- so SUPER + B runs `waybar-toggle` instead. SIGUSR2
+    // is worse: a reload crashes this build outright, so it is disarmed.
+    "on-sigusr1": "toggle",
+    "on-sigusr2": "noop",
     "height": 20,
     "modules-left": [
         "custom/arch",
@@ -94,8 +99,8 @@
     "custom/notifications": {
         "format": "",
         "tooltip": false,
-        "on-click": "swaync-client -t",
-        "on-click-right": "swaync-client -C",
+        "on-click": "dunstctl history-pop",
+        "on-click-right": "dunstctl close-all",
         "exec": "echo",
         "interval": 3600
     },
@@ -118,7 +123,7 @@
             ]
         },
         "scroll-step": 1,
-        "on-click": "pavucontrol"
+        "on-click": "audio-output"
     },
     "pulseaudio/slider": {
         "min": 0,
@@ -166,7 +171,7 @@
         "hide-empty-text": true,
         "interval": 3600,
         "tooltip-format": "Package updates: {text}",
-        "on-click": "kitty -e paru"
+        "on-click": "ghostty -e paru"
     },
     "group/volume": {
         "orientation": "horizontal",
@@ -212,6 +217,6 @@
     "custom/power": {
         "format": "⏻",
         "tooltip-format": "Power Menu",
-        "on-click": "wlogout"
+        "on-click": "power-menu"
     }
 }
