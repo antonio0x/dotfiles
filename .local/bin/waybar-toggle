@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# waybar-toggle — hide or bring back the status bar.
+#
+# Usage:
+#   waybar-toggle       Toggle the bar.
+#
+# The documented way to do this is `killall -SIGUSR1 waybar`, but waybar 0.15.0
+# keeps the layer surface mapped at its full size when it gets that signal --
+# `hyprctl layers` still reports 1920x50 either way, and the bar never leaves the
+# screen. Setting on-sigusr1 explicitly does not change it. So the bar is stopped
+# and started instead: it costs a redraw, and it actually works.
+#
+# setsid detaches the new process, otherwise the bar dies with whatever shell
+# Hyprland used to run this script.
+
+set -euo pipefail
+
+if pgrep -x waybar >/dev/null 2>&1; then
+    pkill -x waybar
+else
+    setsid -f waybar >/dev/null 2>&1
+fi

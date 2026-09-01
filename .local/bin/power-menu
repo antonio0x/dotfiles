@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# power-menu — session power actions picked through walker.
+#
+# Usage:
+#   power-menu          Show the menu and run the chosen action.
+#
+# This exists because wlogout is not installed: SUPER + SHIFT + Q used to fall
+# through to a bare `hyprctl dispatch exit`, which ends the session with no
+# confirmation at all. Walker is already resident as a gapplication service, so
+# a --dmenu list costs nothing and matches every other picker here
+# (clipboard-history, wallpaper-picker, theme).
+
+set -euo pipefail
+
+# Label -> action. The labels are what walker shows; keep the icon and the word
+# together so a fuzzy search on "shut" or "re" still lands on one entry.
+options="  Lock
+  Suspend
+  Logout
+  Reboot
+  Shutdown"
+
+selection=$(walker --dmenu --placeholder "Power" <<<"$options") || exit 0
+
+# Walker exits 0 with empty output when dismissed. Without this guard the case
+# below would fall through to its default branch and act on nothing.
+[[ -n $selection ]] || exit 0
+
+case "$selection" in
+*Lock*) lock ;;
+*Suspend*) lock suspend ;;
+# Logout ends the Hyprland session; hyprctl is the only supported exit.
+*Logout*) hyprctl dispatch exit ;;
+*Reboot*) systemctl reboot ;;
+*Shutdown*) systemctl poweroff ;;
+*)
+    notify-send -a power-menu "Unknown action" "$selection"
+    exit 1
+    ;;
+esac

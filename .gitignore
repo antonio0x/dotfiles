@@ -27,13 +27,17 @@ obs-studio/logs/
 # ~/.local/bin holds vendored binaries (engram, fx, gentle-ai, herdr, aws...)
 # alongside hand-written scripts. Only the scripts are configuration.
 .local/bin/*
+!.local/bin/audio-output
 !.local/bin/clipboard-history
+!.local/bin/ensure-daemon
 !.local/bin/color-picker
 !.local/bin/hyprlock-info
 !.local/bin/keyboard-layout
 !.local/bin/lock
 !.local/bin/music
 !.local/bin/night-mode
+!.local/bin/power-menu
 !.local/bin/screenshot
 !.local/bin/theme
+!.local/bin/waybar-toggle
 !.local/bin/wallpaper-picker

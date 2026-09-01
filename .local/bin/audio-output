@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+# audio-output — pick the default audio sink through walker.
+#
+# Usage:
+#   audio-output        Pick an output; every running stream moves to it.
+#
+# waybar's volume module used to click through to pavucontrol, which is not
+# installed. This covers the reason you open a mixer in the first place --
+# "play through the other device" -- with the tools already here: pactl (from
+# pipewire-pulse) and walker. Install pavucontrol if you also want per-app
+# volumes and a full device tree.
+
+set -euo pipefail
+
+# Description first so the picker reads like a device list, then a tab and the
+# internal name walker never has to show but the setter needs.
+sinks=$(pactl -f json list sinks | jq -r '.[] | "\(.description)\t\(.name)"')
+
+[[ -n $sinks ]] || {
+    notify-send -a audio "No audio outputs found"
+    exit 0
+}
+
+current=$(pactl get-default-sink)
+
+selection=$(walker --dmenu --placeholder "Audio output" <<<"$(cut -f1 <<<"$sinks")") || exit 0
+
+# Walker exits 0 with empty output when dismissed.
+[[ -n $selection ]] || exit 0
+
+# Map the shown description back to the sink name. Exact field match, so a
+# description that happens to contain another one cannot win.
+name=$(awk -F'\t' -v d="$selection" '$1 == d { print $2; exit }' <<<"$sinks")
+
+[[ -n $name ]] || {
+    notify-send -a audio "Unknown output" "$selection"
+    exit 1
+}
+
+if [[ $name == "$current" ]]; then
+    exit 0
+fi
+
+pactl set-default-sink "$name"
+
+# Existing streams stay on the old sink unless they are moved explicitly.
+pactl -f json list sink-inputs | jq -r '.[].index' | while read -r stream; do
+    pactl move-sink-input "$stream" "$name" || true
+done
+
+notify-send -a audio "Audio output" "$selection"
