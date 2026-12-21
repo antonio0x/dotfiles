@@ -1,0 +1,254 @@
+# Sway session, ported from ~/.config/hypr/hyprland.lua.
+# Plan and keybind mapping: ~/Arch/sway-migration-plan.md
+# Reload with $mod+Shift+R. Check syntax with `sway --validate`.
+
+### Variables
+set $mod Mod4
+set $term ghostty
+set $files dolphin
+set $browser brave-origin
+set $menu rofi -show drun
+set $shots ~/Pictures/Screenshots/%Y%m%d-%H%M%S.png
+
+### Look (Catppuccin Mocha; no rounding/blur in plain Sway)
+font pango:JetBrainsMono Nerd Font 10
+gaps inner 3
+gaps outer 8
+default_border pixel 2
+default_floating_border pixel 2
+titlebar_border_thickness 0
+hide_edge_borders --i3 none
+# A lone window gets the whole screen: no gaps, no frame.
+smart_gaps on
+smart_borders on
+seat seat0 xcursor_theme Bibata-Modern-Ice 24
+
+# class                 border  bg      text    indicator child_border
+client.focused          #b4befe #1e1e2e #cdd6f4 #89b4fa   #b4befe
+client.focused_inactive #313244 #1e1e2e #a6adc8 #313244   #313244
+client.unfocused        #313244 #181825 #6c7086 #313244   #313244
+client.urgent           #f38ba8 #1e1e2e #cdd6f4 #f38ba8   #f38ba8
+
+### Outputs
+# The external monitor sits above the laptop, as in Hyprland. Both are
+# 1920x1080, so the laptop starts at y = 1080.
+output HDMI-A-1 scale 1 pos 0 0
+output eDP-1 scale 1 pos 0 1080
+output * bg ~/.config/sway/wallpaper.png fill
+
+### Input
+input type:keyboard {
+    xkb_layout us,latam
+}
+input type:touchpad {
+    tap enabled
+    natural_scroll disabled
+    dwt enabled
+}
+focus_follows_mouse yes
+
+### Autostart
+# Portals and systemd user units need the session environment.
+exec dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP=sway SWAYSOCK
+exec gsettings set org.gnome.desktop.interface color-scheme 'prefer-dark'
+exec gsettings set org.gnome.desktop.interface gtk-theme 'Catppuccin-Mocha'
+exec gsettings set org.gnome.desktop.interface icon-theme 'Tela-circle-dracula'
+exec gsettings set org.gnome.desktop.interface cursor-theme 'Bibata-Modern-Ice'
+exec gsettings set org.gnome.desktop.interface cursor-size 24
+exec waybar -c ~/.config/waybar/sway/config.jsonc -s ~/.config/waybar/sway/style.css
+exec dunst
+# hyprpolkitagent crashes outside Hyprland (hyprtoolkit OpenGL assertion).
+exec /usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1
+# Keep copied text after the source app closes.
+exec wl-clip-persist --clipboard regular
+# Each monitor starts on its own "1" (11 is the external's 1).
+exec swaymsg 'workspace number 11; workspace number 1'
+exec udiskie --no-automount --smart-tray
+exec wl-paste --type text --watch cliphist store
+exec wl-paste --type image --watch cliphist store
+exec night-mode schedule
+
+# Same timeouts as ~/.config/hypr/hypridle.conf: dim 2.5 min, lock 5 min,
+# screen off 5.5 min, suspend 30 min.
+exec swayidle -w \
+    timeout 150 'brightnessctl -s set 10%' resume 'brightnessctl -r' \
+    timeout 300 'loginctl lock-session' \
+    timeout 330 'swaymsg "output * power off"' resume 'swaymsg "output * power on"' \
+    timeout 1800 'systemctl suspend' \
+    lock 'pidof swaylock || swaylock -f' \
+    before-sleep 'pidof swaylock || swaylock -f'
+
+# Do not dim or lock while a video plays fullscreen.
+for_window [app_id=".*"] inhibit_idle fullscreen
+for_window [class=".*"] inhibit_idle fullscreen
+
+### Window rules
+for_window [window_role="pop-up"] floating enable
+for_window [window_type="dialog"] floating enable
+for_window [app_id="satty"] floating enable
+
+### Keybinds: apps
+bindsym $mod+Return exec $term
+bindsym $mod+r exec $menu
+bindsym $mod+w exec $browser
+bindsym $mod+e exec $files
+bindsym $mod+o exec obsidian
+bindsym $mod+Shift+m exec music
+bindsym $mod+Shift+Return exec rofi -show filebrowser
+bindsym $mod+Shift+c exec color-picker
+bindsym $mod+Shift+t exec sway-theme
+bindsym $mod+Shift+v exec cliphist list | rofi -dmenu -p clipboard | cliphist decode | wl-copy
+
+### Keybinds: session
+bindsym $mod+Shift+l exec lock
+bindsym $mod+Shift+r reload
+bindsym $mod+Shift+q exec swaynag -t warning -m 'Leave the session?' \
+    -B 'Logout' 'swaymsg exit' \
+    -B 'Suspend' 'lock suspend' \
+    -B 'Reboot' 'systemctl reboot' \
+    -B 'Power off' 'systemctl poweroff'
+bindsym $mod+b exec waybar-toggle
+bindsym $mod+space exec keyboard-layout toggle
+bindsym $mod+n exec night-mode toggle
+bindsym $mod+Shift+n exec dunstctl history-pop
+bindsym $mod+Ctrl+n exec dunstctl close-all
+bindsym $mod+Alt+n exec dunstctl set-paused toggle
+
+### Keybinds: windows
+bindsym $mod+c kill
+bindsym $mod+v floating toggle
+bindsym $mod+f fullscreen toggle
+bindsym $mod+i layout toggle split
+bindsym $mod+Shift+p sticky toggle
+floating_modifier $mod normal
+
+bindsym $mod+h focus left
+bindsym $mod+j focus down
+bindsym $mod+k focus up
+bindsym $mod+l focus right
+bindsym $mod+Shift+h move left
+bindsym $mod+Shift+j move down
+bindsym $mod+Shift+k move up
+
+### Keybinds: workspaces (1-10 per monitor, see ~/.local/bin/sway-ws)
+# Laptop = Sway workspaces 1-10, external = 11-20; waybar shows both as 1-10.
+workspace 1 output eDP-1
+workspace 2 output eDP-1
+workspace 3 output eDP-1
+workspace 4 output eDP-1
+workspace 5 output eDP-1
+workspace 6 output eDP-1
+workspace 7 output eDP-1
+workspace 8 output eDP-1
+workspace 9 output eDP-1
+workspace 10 output eDP-1
+# eDP-1 is the fallback, so these stay usable with HDMI unplugged.
+workspace 11 output HDMI-A-1 eDP-1
+workspace 12 output HDMI-A-1 eDP-1
+workspace 13 output HDMI-A-1 eDP-1
+workspace 14 output HDMI-A-1 eDP-1
+workspace 15 output HDMI-A-1 eDP-1
+workspace 16 output HDMI-A-1 eDP-1
+workspace 17 output HDMI-A-1 eDP-1
+workspace 18 output HDMI-A-1 eDP-1
+workspace 19 output HDMI-A-1 eDP-1
+workspace 20 output HDMI-A-1 eDP-1
+
+bindsym $mod+Tab workspace back_and_forth
+bindsym $mod+1 exec sway-ws focus 1
+bindsym $mod+2 exec sway-ws focus 2
+bindsym $mod+3 exec sway-ws focus 3
+bindsym $mod+4 exec sway-ws focus 4
+bindsym $mod+5 exec sway-ws focus 5
+bindsym $mod+6 exec sway-ws focus 6
+bindsym $mod+7 exec sway-ws focus 7
+bindsym $mod+8 exec sway-ws focus 8
+bindsym $mod+9 exec sway-ws focus 9
+bindsym $mod+0 exec sway-ws focus 10
+bindsym $mod+Shift+1 exec sway-ws move 1
+bindsym $mod+Shift+2 exec sway-ws move 2
+bindsym $mod+Shift+3 exec sway-ws move 3
+bindsym $mod+Shift+4 exec sway-ws move 4
+bindsym $mod+Shift+5 exec sway-ws move 5
+bindsym $mod+Shift+6 exec sway-ws move 6
+bindsym $mod+Shift+7 exec sway-ws move 7
+bindsym $mod+Shift+8 exec sway-ws move 8
+bindsym $mod+Shift+9 exec sway-ws move 9
+bindsym $mod+Shift+0 exec sway-ws move 10
+
+# Between monitors (the external sits above the laptop): SUPER+. goes up to the
+# external, SUPER+, goes down to the laptop; add Shift to carry the window along.
+# Sway has no "next"/"prev" for outputs; it reads them as output names.
+bindsym $mod+period focus output up
+bindsym $mod+comma focus output down
+bindsym $mod+Shift+period move container to output up; focus output up
+bindsym $mod+Shift+comma move container to output down; focus output down
+
+# Three-finger swipe: previous/next workspace on the current monitor.
+bindgesture swipe:3:right workspace prev_on_output
+bindgesture swipe:3:left workspace next_on_output
+
+# Lid closed with the external connected: turn the panel off so windows go to
+# the external (logind does not suspend while docked). Without the external,
+# logind suspends as usual.
+bindswitch --reload --locked lid:on output eDP-1 disable
+bindswitch --reload --locked lid:off output eDP-1 enable
+
+# Hyprland's special:magic workspace is Sway's scratchpad.
+bindsym $mod+s scratchpad show
+bindsym $mod+Shift+s move scratchpad
+
+bindsym --whole-window $mod+button4 workspace prev_on_output
+bindsym --whole-window $mod+button5 workspace next_on_output
+
+### Manage mode (Hyprland submap "manage")
+mode "manage" {
+    bindsym h resize shrink width 40px
+    bindsym l resize grow width 40px
+    bindsym k resize shrink height 40px
+    bindsym j resize grow height 40px
+    bindsym Left resize shrink width 40px
+    bindsym Right resize grow width 40px
+    bindsym Up resize shrink height 40px
+    bindsym Down resize grow height 40px
+
+    bindsym Shift+h move left
+    bindsym Shift+l move right
+    bindsym Shift+k move up
+    bindsym Shift+j move down
+
+    bindsym f floating toggle
+
+    bindsym Escape mode "default"
+    bindsym q mode "default"
+    bindsym Return mode "default"
+}
+bindsym $mod+a mode "manage"
+
+### Screenshots (grim + slurp + satty, saved to ~/Pictures/Screenshots)
+bindsym Print exec grim - | satty -f - -o $shots --early-exit --copy-command wl-copy
+bindsym $mod+p exec grim -g "$(slurp)" - | satty -f - -o $shots --early-exit --copy-command wl-copy
+bindsym $mod+Alt+p exec grim -o "$(swaymsg -t get_outputs | jq -r '.[] | select(.focused) | .name')" - | satty -f - -o $shots --early-exit --copy-command wl-copy
+
+### Media keys (work while locked)
+# osd changes the value and shows a dunst progress popup (~/.local/bin/osd).
+bindsym --locked XF86AudioRaiseVolume exec osd volume up
+bindsym --locked XF86AudioLowerVolume exec osd volume down
+bindsym --locked XF86AudioMute exec osd volume mute
+bindsym --locked XF86AudioMicMute exec osd mic mute
+bindsym --locked XF86MonBrightnessUp exec osd brightness up
+bindsym --locked XF86MonBrightnessDown exec osd brightness down
+bindsym --locked XF86AudioNext exec playerctl next
+bindsym --locked XF86AudioPause exec playerctl play-pause
+bindsym --locked XF86AudioPlay exec playerctl play-pause
+bindsym --locked XF86AudioPrev exec playerctl previous
+
+include /etc/sway/config.d/*
+
+# SwayFX effects (rounded corners, shadows). Remove this line if swayfx is
+# replaced by plain sway, which rejects those commands.
+include ~/.config/sway/fx.conf
+
+# Wallpaper and border colours written by ~/.local/bin/sway-theme. Kept last
+# so it overrides the static defaults above.
+include ~/.config/sway/theme.conf

@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+# osd — change volume/brightness and show the level as a dunst progress popup.
+#
+#   osd volume up|down|mute
+#   osd mic mute
+#   osd brightness up|down
+#
+# Every popup shares one dunst stack tag, so repeated key presses update a
+# single notification instead of piling up new ones.
+
+set -euo pipefail
+
+readonly STEP=5
+
+popup() { # title value-percent
+    notify-send -a osd -t 1200 \
+        -h string:x-dunst-stack-tag:osd \
+        -h "int:value:$2" \
+        "$1" "$2%"
+}
+
+volume_percent() { # sink|source
+    wpctl get-volume "@DEFAULT_AUDIO_$1@" | awk '{ printf "%d", $2 * 100 }'
+}
+
+is_muted() { # sink|source
+    wpctl get-volume "@DEFAULT_AUDIO_$1@" | grep -q MUTED
+}
+
+case "${1:-} ${2:-}" in
+    "volume up")
+        wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ "${STEP}%+"
+        popup "Volume" "$(volume_percent SINK)"
+        ;;
+    "volume down")
+        wpctl set-volume @DEFAULT_AUDIO_SINK@ "${STEP}%-"
+        popup "Volume" "$(volume_percent SINK)"
+        ;;
+    "volume mute")
+        wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle
+        if is_muted SINK; then popup "Volume muted" 0; else popup "Volume" "$(volume_percent SINK)"; fi
+        ;;
+    "mic mute")
+        wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle
+        if is_muted SOURCE; then popup "Microphone muted" 0; else popup "Microphone" "$(volume_percent SOURCE)"; fi
+        ;;
+    "brightness up")
+        brightnessctl -q -e4 -n2 set "${STEP}%+"
+        popup "Brightness" "$(brightnessctl -m | cut -d, -f4 | tr -d %)"
+        ;;
+    "brightness down")
+        brightnessctl -q -e4 -n2 set "${STEP}%-"
+        popup "Brightness" "$(brightnessctl -m | cut -d, -f4 | tr -d %)"
+        ;;
+    *)
+        printf 'usage: %s volume up|down|mute | mic mute | brightness up|down\n' "${0##*/}" >&2
+        exit 64
+        ;;
+esac

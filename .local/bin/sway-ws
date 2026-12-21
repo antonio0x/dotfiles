@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# sway-ws — per-monitor workspaces for Sway.
+#
+#   sway-ws focus N   Show workspace N (1-10) of the focused monitor.
+#   sway-ws move N    Move the focused window to workspace N of the same monitor.
+#
+# Each monitor gets its own 1-10: the laptop panel (eDP-*) uses Sway workspaces
+# 1-10 and any external output uses 11-20. The sway config pins those ranges to
+# their outputs and waybar shows 11-20 as 1-10, so the numbers look the same on
+# both screens.
+
+set -euo pipefail
+
+usage() {
+    printf 'usage: %s focus|move N   (N = 1-10)\n' "${0##*/}" >&2
+    exit 64
+}
+
+[[ $# -eq 2 && $2 =~ ^([1-9]|10)$ ]] || usage
+
+output=$(swaymsg -t get_outputs | jq -r '.[] | select(.focused) | .name')
+if [[ $output == eDP-* ]]; then
+    ws=$2
+else
+    ws=$(($2 + 10))
+fi
+
+case "$1" in
+    focus) swaymsg -q "workspace number $ws" ;;
+    move)  swaymsg -q "move container to workspace number $ws" ;;
+    *)     usage ;;
+esac

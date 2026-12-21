@@ -1,0 +1,97 @@
+/* Colours come from colors.css, written by ~/.local/bin/sway-theme. */
+@import "colors.css";
+
+* {
+    font-family: "JetBrainsMono Nerd Font";
+    font-size: 13px;
+    min-height: 0;
+    border: none;
+    border-radius: 0;
+}
+
+window#waybar {
+    background: alpha(@mantle, 0.92);
+    color: @text;
+}
+
+#workspaces button {
+    padding: 0 8px;
+    color: @subtext;
+    background: transparent;
+}
+
+/* .visible = the workspace shown on this monitor; .focused = the one with the
+   keyboard focus. Only the monitor in use gets the filled pill. */
+#workspaces button.visible {
+    color: @lavender;
+    background: @surface0;
+    border-radius: 8px;
+}
+
+#workspaces button.focused {
+    color: @base;
+    background: @lavender;
+    border-radius: 8px;
+}
+
+#workspaces button.urgent {
+    color: @base;
+    background: @red;
+    border-radius: 8px;
+}
+
+#mode {
+    color: @base;
+    background: @peach;
+    padding: 0 10px;
+    border-radius: 8px;
+}
+
+#clock,
+#network,
+#pulseaudio,
+#backlight,
+#language,
+#battery,
+#tray,
+#scratchpad,
+#window {
+    padding: 0 10px;
+}
+
+#network,
+#pulseaudio,
+#backlight,
+#language,
+#battery {
+    background: @surface0;
+    border-radius: 8px;
+    margin: 3px 0;
+}
+
+/* No pill behind the tray: waybar has no "empty" class for it, so a styled
+   tray left an empty box whenever no app had an icon there. */
+#tray {
+    padding: 0 6px;
+}
+
+/* Focused window title: dimmer than the workspaces, hidden on empty desktops. */
+#window {
+    color: @subtext;
+}
+
+window#waybar.empty #window {
+    padding: 0;
+}
+
+#battery.warning {
+    color: @peach;
+}
+
+#battery.critical:not(.charging) {
+    color: @red;
+}
+
+#pulseaudio.muted {
+    color: @subtext;
+}
