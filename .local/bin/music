@@ -43,8 +43,12 @@ if [[ "$(mpc playlist 2>/dev/null | wc -l)" -eq 0 ]]; then
     mpc add / >/dev/null 2>&1 || true
 fi
 
+# Closing the window must end the session too. zellij's default on a force
+# close is to detach, which left the server and lrc-panel running in the
+# background after every listen -- invisible, never reattached, and a new one
+# stacked up each time. mpd is a separate daemon, so playback is unaffected.
 exec ghostty \
     --class=com.mitchellh.ghostty.Music \
     --title=Music \
     --background-opacity=0.92 \
-    -e zellij --layout music
+    -e zellij --layout music options --on-force-close quit

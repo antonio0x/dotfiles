@@ -1,21 +1,23 @@
-// music — a full-screen player: the ncmpcpp queue on top, cava's spectrum
-// across the bottom.
+// music — listening layout.
 //
-// The spectrum gets the larger half deliberately. It is the thing worth
-// looking at, and cava's bars are drawn in terminal rows: give the pane fewer
-// rows and the bars lose resolution, not just height.
-//
-// Both panes are borderless and the tab/status bars are dropped, so the whole
-// window reads as one instrument panel rather than a terminal with things in
-// it. ncmpcpp owns the focus, so its keys work the moment the window opens.
+// ncmpcpp holds the left two thirds, with a live synced-lyrics panel beside it.
+// The lyrics pane reads the .lrc sidecars written by lrc-fetch and follows
+// MPD's playback position, so it stays in step without any player plugin.
 layout {
-    pane split_direction="horizontal" {
-        pane size="45%" borderless=true focus=true name="player" {
+    pane size=1 borderless=true {
+        plugin location="zellij:tab-bar"
+    }
+
+    pane split_direction="vertical" {
+        pane size="62%" name="player" {
             command "ncmpcpp"
-            args "--screen" "playlist"
         }
-        pane size="55%" borderless=true name="spectrum" {
-            command "cava"
+        pane name="lyrics" {
+            command "lrc-panel"
         }
+    }
+
+    pane size=2 borderless=true {
+        plugin location="zellij:status-bar"
     }
 }

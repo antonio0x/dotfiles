@@ -1,0 +1,219 @@
+#!/usr/bin/env python3
+"""Fetch synced lyrics (.lrc sidecars) from LRCLIB for a local music library.
+
+Reads tags with ffprobe and writes "<track>.lrc" next to each audio file.
+Standard library only - no pip packages required.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from pathlib import Path
+
+API = "https://lrclib.net/api"
+USER_AGENT = "lrc-fetch/1.0 (https://github.com/yt-dlp/yt-dlp local music library)"
+AUDIO_SUFFIXES = {".mp3", ".flac", ".m4a", ".ogg", ".opus", ".wav", ".aac", ".wma"}
+
+# Trailing artist noise that keeps LRCLIB from matching.
+ARTIST_SPLIT = re.compile(r"\s*(?:,|&|;|/|\bfeat\.?\b|\bft\.?\b|\bwith\b)\s*", re.I)
+TITLE_NOISE = re.compile(
+    r"\s*[\(\[](?:official\s*(?:video|audio|music\s*video)|lyrics?(?:\s*video)?"
+    r"|hd|4k\s*remaster(?:ed)?|remaster(?:ed)?(?:\s*\d{4})?|live)[\)\]]",
+    re.I,
+)
+
+
+class Colors:
+    OK = "\033[32m"
+    WARN = "\033[33m"
+    ERR = "\033[31m"
+    DIM = "\033[2m"
+    BOLD = "\033[1m"
+    OFF = "\033[0m"
+
+
+def probe(path: Path) -> dict | None:
+    """Return {'title','artist','album','duration'} for an audio file, or None."""
+    try:
+        out = subprocess.run(
+            ["ffprobe", "-v", "quiet", "-print_format", "json", "-show_format", str(path)],
+            capture_output=True, text=True, timeout=30,
+        )
+        if out.returncode != 0:
+            return None
+        fmt = json.loads(out.stdout).get("format", {})
+    except (subprocess.SubprocessError, json.JSONDecodeError, OSError):
+        return None
+
+    tags = {k.lower(): v for k, v in (fmt.get("tags") or {}).items()}
+    try:
+        duration = int(round(float(fmt.get("duration", 0))))
+    except (TypeError, ValueError):
+        duration = 0
+
+    return {
+        "title": (tags.get("title") or path.stem).strip(),
+        "artist": (tags.get("artist") or tags.get("album_artist") or "").strip(),
+        "album": (tags.get("album") or "").strip(),
+        "duration": duration,
+    }
+
+
+def request_json(endpoint: str, params: dict, attempts: int = 4) -> object | None:
+    """GET a LRCLIB endpoint. 404 means 'no match'; transient errors are retried."""
+    url = f"{API}/{endpoint}?" + urllib.parse.urlencode(params)
+    req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+    for attempt in range(attempts):
+        try:
+            with urllib.request.urlopen(req, timeout=20) as resp:
+                return json.loads(resp.read().decode("utf-8"))
+        except urllib.error.HTTPError as exc:
+            if exc.code == 404:
+                return None
+            # 429/5xx are transient: back off and retry.
+            if exc.code not in (429, 500, 502, 503, 504) or attempt == attempts - 1:
+                raise
+        except (urllib.error.URLError, json.JSONDecodeError, TimeoutError):
+            if attempt == attempts - 1:
+                return None
+        time.sleep(1.5 * (2 ** attempt))
+    return None
+
+
+def pick_synced(candidates: list, duration: int) -> str | None:
+    """Choose the closest-duration candidate that actually has synced lyrics."""
+    scored = []
+    for item in candidates:
+        if not isinstance(item, dict) or not item.get("syncedLyrics"):
+            continue
+        try:
+            delta = abs(float(item.get("duration") or 0) - duration)
+        except (TypeError, ValueError):
+            delta = 1e9
+        scored.append((delta, item["syncedLyrics"]))
+    if not scored:
+        return None
+    scored.sort(key=lambda pair: pair[0])
+    best_delta, lyrics = scored[0]
+    # Reject a match whose length is wildly different: likely a different recording.
+    return lyrics if best_delta <= 15 or duration == 0 else None
+
+
+def lookup(meta: dict) -> tuple[str | None, str]:
+    """Return (synced_lyrics_or_None, reason)."""
+    title = TITLE_NOISE.sub("", meta["title"]).strip()
+    artist = meta["artist"]
+    duration = meta["duration"]
+
+    artist_forms = [artist]
+    primary = ARTIST_SPLIT.split(artist)[0].strip() if artist else ""
+    if primary and primary != artist:
+        artist_forms.append(primary)
+
+    # 1. Exact signature lookup, most reliable.
+    for form in artist_forms:
+        if not form:
+            continue
+        params = {"artist_name": form, "track_name": title, "duration": duration}
+        if meta["album"]:
+            params["album_name"] = meta["album"]
+        hit = request_json("get", params)
+        if isinstance(hit, dict):
+            if hit.get("instrumental"):
+                return None, "instrumental"
+            if hit.get("syncedLyrics"):
+                return hit["syncedLyrics"], "exact"
+
+    # 2. Fuzzy search fallback.
+    for form in artist_forms:
+        results = request_json("search", {"track_name": title, "artist_name": form} if form
+                               else {"q": title})
+        if isinstance(results, list):
+            synced = pick_synced(results, duration)
+            if synced:
+                return synced, "search"
+
+    return None, "not found"
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__,
+                                     formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("path", nargs="?", default=str(Path.home() / "Music"),
+                        help="file or directory to process (default: ~/Music)")
+    parser.add_argument("-f", "--force", action="store_true",
+                        help="refetch even when a .lrc already exists")
+    parser.add_argument("-n", "--dry-run", action="store_true",
+                        help="report what would be fetched without writing")
+    parser.add_argument("--delay", type=float, default=0.4,
+                        help="seconds to wait between API calls (default: 0.4)")
+    args = parser.parse_args()
+
+    root = Path(args.path).expanduser()
+    if not root.exists():
+        print(f"{Colors.ERR}path not found: {root}{Colors.OFF}", file=sys.stderr)
+        return 1
+
+    if root.is_file():
+        tracks = [root]
+    else:
+        tracks = sorted(p for p in root.rglob("*") if p.suffix.lower() in AUDIO_SUFFIXES)
+
+    if not tracks:
+        print(f"{Colors.WARN}no audio files under {root}{Colors.OFF}")
+        return 0
+
+    found = skipped = missing = failed = 0
+    for track in tracks:
+        sidecar = track.with_suffix(".lrc")
+        label = track.relative_to(root) if root.is_dir() else track.name
+
+        if sidecar.exists() and not args.force:
+            print(f"{Colors.DIM}  skip     {label}{Colors.OFF}")
+            skipped += 1
+            continue
+
+        meta = probe(track)
+        if not meta or not meta["title"]:
+            print(f"{Colors.ERR}  unreadable {label}{Colors.OFF}")
+            failed += 1
+            continue
+
+        try:
+            lyrics, reason = lookup(meta)
+        except Exception as exc:  # network or API trouble, keep going
+            print(f"{Colors.ERR}  error    {label} ({exc}){Colors.OFF}")
+            failed += 1
+            continue
+
+        if lyrics:
+            if args.dry_run:
+                print(f"{Colors.OK}  would get{Colors.OFF} {label} {Colors.DIM}({reason}){Colors.OFF}")
+            else:
+                sidecar.write_text(lyrics, encoding="utf-8")
+                lines = len(lyrics.splitlines())
+                print(f"{Colors.OK}  ok  {lines:>3}l{Colors.OFF} {label} {Colors.DIM}({reason}){Colors.OFF}")
+            found += 1
+        else:
+            print(f"{Colors.WARN}  none     {label} {Colors.DIM}({reason}){Colors.OFF}")
+            missing += 1
+
+        time.sleep(args.delay)
+
+    print(f"\n{Colors.BOLD}synced {found}{Colors.OFF}  "
+          f"{Colors.DIM}skipped {skipped}  none {missing}  failed {failed}{Colors.OFF}")
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except KeyboardInterrupt:
+        sys.exit(130)
