@@ -1,1 +1,0 @@
-/home/antonio/ponytail/.opencode/command/ponytail-review.md

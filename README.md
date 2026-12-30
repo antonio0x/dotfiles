@@ -75,8 +75,6 @@ These are used by the configs but are not packaged, so install them from their o
 | User services | `.config/systemd/user/` | Battery alert, Obsidian sync, Waybar memory cap |
 | Scripts | `.local/bin/` | Each one documents itself in its header |
 
-Some older files are kept for reference only and are not installed; `is_skipped` in `install.sh` lists them.
-
 ## Customization
 
 | What | How |

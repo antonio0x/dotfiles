@@ -62,13 +62,6 @@ is_skipped() {
     .gitignore|.gitattributes|packages/*|.config/*/KEYBINDINGS.md) return 0 ;;
     # systemd enablement links; packages and enable_services create them
     .config/systemd/user/*.wants/*) return 0 ;;
-    # Kept for reference: replaced by HyDE/sway-theme or specific to the old Debian setup
-    .profile|.config/.atl/*|.config/theming/*|.config/gtk-2.0/*|.config/hypr/hyprpaper.conf) return 0 ;;
-    .local/bin/power-menu|.local/bin/screenshot|.local/bin/theme|.local/bin/wallpaper-picker) return 0 ;;
-    .config/fish/functions/fish_prompt.fish|.config/fish/functions/fish_right_prompt.fish) return 0 ;;
-    .config/opencode/command/*|.config/opencode/plugins/review-result-artifacts.ts) return 0 ;;
-    .config/opencode/skills/impeccable/*|.config/opencode/skills/marketingskills/*) return 0 ;;
-    ".config/obs-studio/basic/profiles/Sin Título/"*|".config/obs-studio/basic/scenes/Sin Título"*) return 0 ;;
     # Downloaded or created by the application itself
     .config/obs-studio/plugin_config/*|.config/mpd/sticker.sql) return 0 ;;
   esac

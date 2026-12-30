@@ -43,13 +43,9 @@ obs-studio/logs/
 !.local/bin/night-mode
 !.local/bin/osd
 !.local/bin/ports
-!.local/bin/power-menu
-!.local/bin/screenshot
 !.local/bin/sway-theme
 !.local/bin/sway-ws
-!.local/bin/theme
 !.local/bin/waybar-toggle
-!.local/bin/wallpaper-picker
 
 # Regenerated on every theme change. In each pair the generated file is
 # ignored and the file you actually edit is tracked next to it.
