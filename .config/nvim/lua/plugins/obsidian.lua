@@ -4,7 +4,9 @@ return {
   lazy = false,
   enabled = function()
     -- Disable Obsidian when running from Oil Simple (to avoid path issues in Zed context)
+    -- y en máquinas sin el vault (si no, falla con "At least one workspace is required").
     return not vim.g.disable_obsidian
+      and vim.fn.isdirectory(os.getenv("HOME") .. "/Obsidian Vault") == 1
   end,
   dependencies = {
     -- Required.
