@@ -1,0 +1,7 @@
+# AUR packages, installed with paru or yay when one of them is available.
+swayfx
+wlogout
+carapace-bin
+brave-origin-bin
+walker-bin
+elephant-bin

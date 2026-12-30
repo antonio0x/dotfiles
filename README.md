@@ -1,249 +1,107 @@
 # Dotfiles — Antonio's Personal Configuration
 
-My daily-driver configs for Debian 13 (trixie): a tiling WM workflow built around Qtile, Neovim/LazyVim, Zsh with Powerlevel10k, and MPD for music. Designed to be reproducible on a fresh install with a single interactive script.
+Daily-driver configs for Arch Linux on Wayland: Hyprland (themed by [HyDE](https://github.com/HyDE-Project/HyDE)) and SwayFX as a lighter session, with Fish, Ghostty, Zellij, Neovim/LazyVim and MPD.
 
-## Quick Start
+## Set up a new machine
 
-| Method | Command | Description |
-|--------|---------|-------------|
-| Interactive | `./install.sh` | Walks through each component, installs deps, creates symlinks |
-| Preview | `./install.sh --dry-run` | Shows what would happen without changing anything |
-| Manual | `ln -sf $(pwd)/.config/nvim ~/.config/nvim` | Link individual configs as needed |
+You need Arch Linux (or a derivative), `git`, and `sudo` access.
 
-```bash
-git clone git@github.com:antonio0x/dotfiles.git ~/dotfiles-mios
-cd ~/dotfiles-mios
-make install   # or: ./install.sh
-```
+1. **Install HyDE first** if you want the Hyprland session. It replaces files in `~/.config`, so it has to run before these configs. It also provides the GTK, icon and cursor themes that both sessions use.
 
-## Tools Overview & Philosophy
+   ```bash
+   sudo pacman -S --needed git base-devel
+   git clone --depth 1 https://github.com/HyDE-Project/HyDE ~/HyDE
+   cd ~/HyDE/Scripts && ./install.sh
+   ```
 
-### Qtile (Window Manager)
-- **Why**: Python-native tiling WM — hackable without learning a new language, X11-native
-- **Key features**: Custom keybindings, multi-monitor layouts, widget bar with system stats, scratchpads
-- **Usage**: `Super+Return` opens terminal, `Super+Space` launches Rofi, `Super+Shift+Q` quits
+2. **Install these configs.**
 
-### Neovim + LazyVim (Editor)
-- **Why**: LazyVim gives a full IDE out of the box; lazy.nvim keeps plugins lazy-loaded for fast startup
-- **Key features**: LSP for Go/TS/Python, Telescope for fuzzy finding, custom spell files (EN + ES)
-- **Usage**: `:Lazy sync` after first install, `<leader>ff` for file search, `<leader>sg` for grep
+   ```bash
+   git clone https://github.com/antonio0x/dotfiles.git ~/dotfiles
+   cd ~/dotfiles
+   ./install.sh --dry-run   # preview, changes nothing
+   ./install.sh             # asks before each step
+   ```
 
-### Zsh + Oh My Zsh + Powerlevel10k (Shell)
-- **Why**: Zsh for completions, OMZ for plugin ecosystem, P10k for the fastest and most informative prompt
-- **Key features**: Instant prompt, git status in prompt, directory abbreviations, syntax highlighting
-- **Usage**: `p10k configure` to re-run the wizard, `z` for zoxide jumps
+3. Log out, log back in, and go through [After installing](#after-installing).
 
-### Starship (Cross-shell prompt)
-- **Why**: Fallback prompt for non-Zsh shells (bash, fish); consistent look everywhere
-- **Key features**: Git status, package versions, command duration, error codes
-- **Usage**: Automatically active when `starship.toml` is in `~/.config/`
+| Command | Description |
+|---------|-------------|
+| `make install` / `./install.sh` | Ask before each step |
+| `./install.sh --yes` | Accept every step |
+| `make dry-run` / `./install.sh --dry-run` | Print what would happen |
+| `make hooks` / `./setup-hooks.sh` | Install the secret-scanning commit hook |
 
-### MPD + ncmpcpp (Music)
-- **Why**: Client-server model — MPD runs headless, ncmpcpp is the TUI; low resource usage
-- **Key features**: Custom keybindings, visualizer via cava, playlist management
-- **Usage**: `ncmpcpp` to launch TUI, `mpc play/pause/next` from any terminal
+### What the installer does
 
-### Rofi (Launcher)
-- **Why**: Lightweight, scriptable, and themeable application launcher and window switcher
-- **Key features**: App launcher, window switcher, custom scripts (emoji picker, clipboard)
-- **Usage**: `Super+Space` for apps, `Super+Tab` for window switcher
+- Installs [`packages/pacman.txt`](packages/pacman.txt), and [`packages/aur.txt`](packages/aur.txt) when `paru` or `yay` is available.
+- Links each tracked file into `$HOME`. Edit the file in either place and it shows up in `git status`.
+- **Copies** instead of linking the files that tools rewrite (theme colors, GUI settings) and the ones that contain an absolute home path, which it adjusts to your user. To save changes to those, copy them back into the repository.
+- Moves anything it replaces to `~/.dotfiles-backup/`.
+- Enables the battery alert when there is a `BAT0`, and the Obsidian sync when the vault exists.
 
-### Dunst (Notifications)
-- **Why**: Minimal notification daemon that stays out of the way
-- **Key features**: Custom urgency colors, notification history, icon support
-- **Usage**: `Super+Shift+N` to view history, `dunstctl close-all` to clear
+It is safe to run again after a `git pull`. Copied files that differ are backed up and replaced, so a theme chosen on that machine goes back to the one in the repository.
 
-### Ranger (File Manager)
-- **Why**: Vim-keybindings in a file manager; fast navigation without leaving the terminal
-- **Key features**: Preview for images/PDFs, bulk rename, devicons
-- **Usage**: `ranger` to launch, `yy` to copy, `pp` to paste, `S` to open shell at cwd
+## After installing
 
-### Alacritty & Kitty (Terminals)
-- **Why**: GPU-accelerated terminals; Alacritty for speed, Kitty for image protocol and ligatures
-- **Key features**: Custom color scheme, font configuration, keybindings
-- **Usage**: Both configured with the same color palette for consistency
+| What | How |
+|------|-----|
+| Default shell | `chsh -s /usr/bin/fish` |
+| Fish plugins | `fisher update` |
+| GitHub login | `gh auth login` |
+| Commit signing | `.gitconfig` signs every commit. Import the GPG key or create one and set `user.signingkey`; until then, commits fail |
+| SSH key | Fish loads `~/.ssh/id_ed25519` through keychain. Create or copy it |
+| Neovim | Open `nvim` and wait for the plugins to install |
+| Monitors | Outputs are set to `eDP-1` and `HDMI-A-1` in `.config/hypr/hyprland.lua` and `.config/sway/config`. List yours with `hyprctl monitors` or `swaymsg -t get_outputs` |
+| Obsidian | Clone the vault to `~/Obsidian Vault`, then run `./install.sh` again to enable the sync timer |
 
-### Cava (Audio Visualizer)
-- **Why**: Eye candy that visualizes MPD output in the terminal
-- **Key features**: Gradient colors, smooth animation, configurable bar width
-- **Usage**: `cava` in a split terminal next to ncmpcpp
-
-### btop / htop (System Monitors)
-- **Why**: btop for beautiful dashboards, htop as a reliable fallback
-- **Key features**: Custom themes, process filtering, network monitoring
-- **Usage**: `btop` or `htop` in any terminal
-
-### Flameshot (Screenshots)
-- **Why**: Best screenshot tool on Linux — annotation, blur, arrows, upload
-- **Key features**: Region capture, pin to screen, copy to clipboard
-- **Usage**: `flameshot gui` or bind to `Print` key
-
-### Conky (System Info)
-- **Why**: Lightweight system monitor that renders directly on the desktop
-- **Key features**: CPU/RAM/network stats, weather, custom Lua scripts
-- **Usage**: `conky -c ~/.config/conky/conky.conf` or auto-started via Qtile
-
-## Installation Guide (Detailed)
-
-### Prerequisites
-
-- [ ] Debian 13 (trixie) or Ubuntu 22.04+
-- [ ] `git` installed
-- [ ] `sudo` access for package installation
-- [ ] X11 display server (not Wayland)
-
-### Shell (Zsh + P10k + Starship)
-
-```bash
-# Install
-sudo apt install zsh starship fzf zoxide
-
-# Set as default shell
-chsh -s $(which zsh)
-
-# Apply config
-ln -sf ~/dotfiles-mios/.zshrc ~/.zshrc
-ln -sf ~/dotfiles-mios/.p10k.zsh ~/.p10k.zsh
-ln -sf ~/dotfiles-mios/.config/starship.toml ~/.config/starship.toml
-
-# Post-install: restart terminal, run p10k configure if prompt looks wrong
-```
-
-### Neovim (LazyVim)
-
-```bash
-sudo apt install neovim ripgrep fd-find unzip curl
-ln -sf ~/dotfiles-mios/.config/nvim ~/.config/nvim
-nvim  # LazyVim will auto-bootstrap lazy.nvim on first run
-# Inside nvim: :Lazy sync
-```
-
-### Qtile
-
-```bash
-sudo apt install qtile picom feh
-ln -sf ~/dotfiles-mios/.config/qtile ~/.config/qtile
-# Log out and select Qtile from your display manager
-```
-
-### Music (MPD + ncmpcpp + Cava)
-
-```bash
-sudo apt install mpd ncmpcpp cava
-ln -sf ~/dotfiles-mios/.config/mpd ~/.config/mpd
-ln -sf ~/dotfiles-mios/.config/ncmpcpp ~/.config/ncmpcpp
-ln -sf ~/dotfiles-mios/.config/cava ~/.config/cava
-systemctl --user enable --now mpd
-```
-
-### Rofi + Dunst
-
-```bash
-sudo apt install rofi dunst
-ln -sf ~/dotfiles-mios/.config/rofi ~/.config/rofi
-ln -sf ~/dotfiles-mios/.config/dunst ~/.config/dunst
-```
+These are used by the configs but are not packaged, so install them from their own sources: `herdr` (Ghostty starts it, and falls back to Bash without it), `engram`, `gentle-ai`, `codegraph`, and `whisper` (used by `transcribir`).
 
 ## Configurations
 
-| Tool | Path | Description |
-|------|------|-------------|
-| Bash | `~/.bashrc` | Bash shell config |
-| Zsh | `~/.zshrc` | Zsh shell config with OMZ |
-| P10k | `~/.p10k.zsh` | Powerlevel10k theme config |
-| Profile | `~/.profile` | Login shell profile |
-| Git | `~/.gitconfig` | Git aliases and settings |
-| GTK 2 | `~/.gtkrc-2.0` | GTK2 theme settings |
-| Qtile | `~/.config/qtile/` | Window manager config |
-| Neovim | `~/.config/nvim/` | LazyVim-based editor config |
-| Alacritty | `~/.config/alacritty/` | GPU terminal config |
-| Kitty | `~/.config/kitty/` | Terminal with image support |
-| Rofi | `~/.config/rofi/` | App launcher config |
-| Dunst | `~/.config/dunst/` | Notification daemon config |
-| MPD | `~/.config/mpd/` | Music server config |
-| ncmpcpp | `~/.config/ncmpcpp/` | Music TUI client config |
-| Cava | `~/.config/cava/` | Audio visualizer config |
-| Ranger | `~/.config/ranger/` | Vim-like file manager config |
-| btop | `~/.config/btop/` | System monitor config |
-| htop | `~/.config/htop/` | Process viewer config |
-| Flameshot | `~/.config/flameshot/` | Screenshot tool config |
-| Nitrogen | `~/.config/nitrogen/` | Wallpaper manager config |
-| Conky | `~/.config/conky/` | Desktop system monitor |
-| Starship | `~/.config/starship.toml` | Cross-shell prompt |
-| Fish | `~/.config/fish/` | Fish shell config |
-| Atuin | `~/.config/atuin/` | Shell history sync |
-| Carapace | `~/.config/carapace/` | Shell completion engine |
-| Lazygit | `~/.config/lazygit/` | Git TUI config |
-| Lazydocker | `~/.config/lazydocker/` | Docker TUI config |
-| Touchegg | `~/.config/touchegg/` | Touchpad gestures |
-| Autostart | `~/.config/autostart/` | XDG autostart entries |
+| Area | Path | Notes |
+|------|------|-------|
+| Hyprland | `.config/hypr/` | Loads HyDE, then overrides it. [Keybindings](.config/hypr/KEYBINDINGS.md) |
+| Sway | `.config/sway/` | SwayFX session. [Keybindings](.config/sway/KEYBINDINGS.md) |
+| Waybar | `.config/waybar/` | `config.jsonc` for Hyprland, `sway/` for Sway |
+| Launcher, notifications | `.config/rofi/`, `.config/dunst/`, `.config/walker/` | |
+| Lock and idle | `.config/hypr/hyprlock.conf`, `.config/hypr/hypridle.conf`, `.config/swaylock/` | |
+| Terminal | `.config/ghostty/`, `.config/zellij/` | |
+| Shell | `.config/fish/`, `.config/starship/`, `.config/atuin/`, `.config/carapace/` | |
+| Editor | `.config/nvim/` | LazyVim |
+| Git | `.gitconfig`, `.config/git/`, `.config/lazygit/` | Diffs through delta |
+| Music | `.config/mpd/`, `.config/ncmpcpp/`, `.config/cava/`, `.config/yt-dlp/` | Run `music` |
+| AI tools | `.config/opencode/`, `.config/gga/`, `.config/herdr/` | |
+| User services | `.config/systemd/user/` | Battery alert, Obsidian sync, Waybar memory cap |
+| Scripts | `.local/bin/` | Each one documents itself in its header |
 
-## Prerequisites
-
-- [x] Debian 13 (trixie) or compatible
-- [ ] `git`, `curl`, `unzip` installed
-- [ ] X11 session (not Wayland)
-- [ ] Nerd Font installed (for P10k icons and devicons)
-- [ ] `sudo` access for apt packages
+Some older files are kept for reference only and are not installed; `is_skipped` in `install.sh` lists them.
 
 ## Customization
 
 | What | How |
 |------|-----|
-| Wallpaper | Edit `~/.config/nitrogen/bg-saved.cfg` or run `nitrogen` GUI |
-| Rofi theme | Modify `~/.config/rofi/config.rasi` |
-| Neovim plugins | Edit `~/.config/nvim/lua/plugins/` then `:Lazy sync` |
-| Qtile keybindings | Edit `~/.config/qtile/config.py` |
-| Terminal colors | Edit `~/.config/alacritty/alacritty.toml` or `~/.config/kitty/kitty.conf` |
-| Dunst colors | Edit `~/.config/dunst/dunstrc` |
-| MPD music dir | Edit `~/.config/mpd/mpd.conf` → `music_directory` |
-| Git identity | Edit `~/.gitconfig` → `[user]` section |
+| Hyprland theme | HyDE's own menus |
+| Sway theme and wallpaper | `sway-theme`, or `Super+Shift+T` |
+| Wallpapers | Add images to `.config/hypr/wallpapers/` |
+| Neovim plugins | `.config/nvim/lua/plugins/` |
+| MPD music folder | `music_directory` in `.config/mpd/mpd.conf` |
 
 ## Security
 
-This repo includes a **pre-commit hook** that scans staged files for secrets:
+This repository is public. A **pre-commit hook** scans staged files for private keys, API tokens and passwords. Activate it with `make hooks`.
 
-- Private keys (RSA, DSA, EC, OpenSSH)
-- API tokens (AWS, GitHub, OpenAI, Anthropic)
-- Passwords and secrets in config files
-- Bearer tokens
+`.gitignore` also blocks `*.key`, `*.pem`, `.env*`, `*secrets*` and `*credentials*`, plus these files, which hold passwords or machine state:
 
-### Activate the hook
-
-```bash
-make hooks
-# or
-./setup-hooks.sh
-```
-
-### Bypass (if needed)
-
-```bash
-git commit --no-verify -m "commit message"
-```
-
-### What's excluded
-
-The `.gitignore` blocks `*.key`, `*.pem`, `.env*`, `*secrets*`, and `*credentials*` files from being tracked.
-
-## Excluded Configs (not in this repo)
-
-| Config | Reason |
-|--------|--------|
-| `BraveSoftware/` | Browser data, not config |
-| `github-copilot/` | Contains auth tokens |
-| `Nextcloud/` | Sync client credentials |
-| `Docker Desktop/` | App data, not config |
-| `TabNine/` | AI completion auth |
-| `JetBrains/` | IDE licenses and cache |
-| `obsidian/` | Vault data and plugins |
-| `opencode/` | Contains API keys |
-| `pulse/` | Audio runtime state |
-| `~/.ssh/` | Private keys |
-| `~/.aws/` | AWS credentials |
-| `~/.gnupg/` | GPG keys |
-| `~/.docker/` | Docker auth tokens |
-| `~/.oh-my-zsh/` | Plugin repo (install via OMZ) |
+| Not in this repository | Reason |
+|------------------------|--------|
+| `~/.ssh/`, `~/.gnupg/`, `~/.aws/`, `~/.docker/` | Keys and credentials |
+| `.config/gh/`, `.config/github-copilot/` | Auth tokens |
+| `.config/opencode/service.json` | Service password |
+| `.config/obs-studio/plugin_config/obs-websocket/` | Remote control password |
+| `.config/fish/fish_variables` | Agent sockets and cloud profile names |
+| `~/.claude/` | Session history and credentials |
+| Browser profiles | Personal data |
 
 ## License
 
