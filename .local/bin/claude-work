@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# Launch Claude Code against the secondary ("work") account.
+#
+# Claude Code resolves credentials, project state and session history from
+# CLAUDE_CONFIG_DIR (falling back to ~/.claude). Pointing it at a separate
+# directory gives a fully independent login that coexists with the personal
+# account -- no logout/login round trip to switch between them.
+#
+# Shared configuration (CLAUDE.md, settings.json, skills, agents, commands,
+# output-styles, rules, hooks, plugins, themes) is symlinked back to ~/.claude,
+# so both accounts stay in sync. Only identity and per-account state diverge.
+set -euo pipefail
+
+CONFIG_DIR="${CLAUDE_WORK_CONFIG_DIR:-$HOME/.claude-work}"
+
+if [ ! -d "$CONFIG_DIR" ]; then
+    echo "claude-work: $CONFIG_DIR does not exist." >&2
+    echo "Create it and symlink the shared config from ~/.claude first." >&2
+    exit 1
+fi
+
+# Claude Code requires an absolute path here and reads it once at startup.
+export CLAUDE_CONFIG_DIR="$CONFIG_DIR"
+
+# Projects come and go, so re-link the shared memory on every launch rather
+# than only at setup time. Never fatal: a memory link failing should not stop
+# the session from starting.
+claude-work-sync-memory || echo "claude-work: memory sync failed, continuing" >&2
+
+if [ ! -f "$CONFIG_DIR/.credentials.json" ]; then
+    echo "claude-work: no credentials in $CONFIG_DIR yet."
+    echo "Signing in now -- this is a one-time step."
+    echo
+    claude auth login
+    echo
+fi
+
+exec claude "$@"

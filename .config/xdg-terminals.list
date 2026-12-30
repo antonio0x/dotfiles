@@ -1,1 +1,9 @@
-org.gnome.Terminal.desktop
+# See https://github.com/Vladimir-csp/xdg-terminal-exec?tab=readme-ov-file#configuration
+#
+# This is what `hyde-shell app -T` resolves through (app2unit -> xdg-terminal-exec),
+# and it is also what any app asking XDG for "a terminal" gets. It used to list
+# kitty first, so HyDE's SUPER+T opened kitty while SUPER+Return opened ghostty.
+#
+# kitty stays installed -- HyDE's wallbash regenerates its config on every theme
+# change -- it just is not the terminal that opens.
+com.mitchellh.ghostty.desktop

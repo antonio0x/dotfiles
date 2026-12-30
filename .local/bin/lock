@@ -1,28 +1,39 @@
 #!/usr/bin/env bash
-# lock — lock the Hyprland session with hyprlock.
+# lock — lock the session with hyprlock (Hyprland) or swaylock (Sway).
 #
 # Usage:
 #   lock                Lock now.
 #   lock suspend        Lock, then suspend the system.
-#   lock -g 5           Lock with a 5s grace period before a password is required.
+#   lock -g 5           Lock with a 5s grace period before a password is required
+#                       (hyprlock only; swaylock has no grace period).
 #
-# When hypridle is running it owns the logind lock handler, so the session is
-# locked through `loginctl lock-session`. That keeps logind's idea of the
-# session in sync and prevents a second hyprlock instance. Without hypridle
-# there is no handler, so hyprlock is invoked directly.
+# When the idle daemon (hypridle/swayidle) is running it owns the logind lock
+# handler, so the session is locked through `loginctl lock-session`. That keeps
+# logind's idea of the session in sync and prevents a second locker instance.
+# Without the daemon there is no handler, so the locker is invoked directly.
 #
-# hyprlock is detached with setsid so closing the terminal that started it
+# The locker is detached with setsid so closing the terminal that started it
 # cannot SIGHUP the lock screen away.
 
 set -euo pipefail
 
+if [[ -n ${SWAYSOCK:-} ]]; then
+    locker=swaylock
+    idle_daemon=swayidle
+else
+    locker=hyprlock
+    idle_daemon=hypridle
+fi
+
 lock_session() {
-    if pgrep -x hyprlock >/dev/null 2>&1; then
+    if pgrep -x "$locker" >/dev/null 2>&1; then
         return 0
     fi
 
-    if pgrep -x hypridle >/dev/null 2>&1 && command -v loginctl >/dev/null 2>&1; then
+    if pgrep -x "$idle_daemon" >/dev/null 2>&1 && command -v loginctl >/dev/null 2>&1; then
         loginctl lock-session
+    elif [[ $locker == swaylock ]]; then
+        setsid -f swaylock -f
     else
         setsid -f hyprlock "$@"
     fi

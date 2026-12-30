@@ -48,7 +48,9 @@ set -g fish_greeting
 
 # --- 3. ALIASES ---
 alias cat bat
-alias ls lsd
+# `ls` is aliased in conf.d/hyde.fish to `eza -1 --icons=auto`. It used to be
+# re-aliased to lsd here -- conf.d loads first, so this line silently won and
+# eza never applied. One tool, one alias: eza.
 # Para los alias con ejecución de comandos internos, la sintaxis cambia ligeramente 
 # usando paréntesis '()' en lugar de '$()'.
 alias fzfbat 'fzf --preview="bat --theme=gruvbox-dark --color=always {}"'
@@ -79,4 +81,3 @@ if status is-interactive
     keychain env --shell fish | source
 
 end
-starship init fish | source

@@ -6,17 +6,31 @@
 #
 # "all" matters: switching only the main keyboard leaves an external one on the
 # old layout, which shows up later as random wrong characters from one device.
+#
+# Works under Hyprland and Sway; the compositor is detected from its IPC socket.
 
 set -euo pipefail
 
 current() {
-    hyprctl devices -j | jq -r '.keyboards[] | select(.main == true) | .active_keymap'
+    if [[ -n ${SWAYSOCK:-} ]]; then
+        swaymsg -t get_inputs | jq -r '[.[] | select(.type == "keyboard")][0].xkb_active_layout_name'
+    else
+        hyprctl devices -j | jq -r '.keyboards[] | select(.main == true) | .active_keymap'
+    fi
+}
+
+next() {
+    if [[ -n ${SWAYSOCK:-} ]]; then
+        swaymsg input type:keyboard xkb_switch_layout next >/dev/null
+    else
+        hyprctl switchxkblayout all next >/dev/null
+    fi
 }
 
 case "${1:-current}" in
     toggle)
-        hyprctl switchxkblayout all next >/dev/null
-        # hyprctl returns before the new keymap is reflected in the device list.
+        next
+        # The compositor returns before the new keymap is reflected in the device list.
         sleep 0.15
         notify-send -a keyboard -t 1200 "Keyboard" "$(current)"
         ;;

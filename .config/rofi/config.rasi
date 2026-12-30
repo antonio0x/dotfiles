@@ -1,0 +1,101 @@
+/* Rofi for the Sway session: one theme (colours in colors.rasi, written by sway-theme) for the launcher
+   (SUPER+R), the clipboard picker (SUPER+SHIFT+V) and the file browser.
+   HyDE's colour file theme.rasi sits next to this one and is not used here. */
+
+configuration {
+    modi: "drun,run,window,filebrowser";
+    show-icons: true;
+    icon-theme: "Tela-circle-dracula";
+    font: "JetBrainsMono Nerd Font 11";
+    drun-display-format: "{name}";
+    display-drun: "Apps";
+    display-run: "Run";
+    display-window: "Windows";
+    display-filebrowser: "Files";
+    display-dmenu: "Pick";
+    matching: "fuzzy";
+    sort: true;
+    sorting-method: "fzf";
+}
+
+@import "colors.rasi"
+
+* {
+    background-color: transparent;
+    text-color:       @text;
+}
+
+window {
+    width:            560px;
+    background-color: @base;
+    border:           2px solid;
+    border-color:     @lavender;
+    border-radius:    12px;
+    padding:          14px;
+}
+
+mainbox {
+    spacing: 10px;
+}
+
+inputbar {
+    children:         [ prompt, entry ];
+    spacing:          10px;
+    padding:          10px 12px;
+    background-color: @surface0;
+    border-radius:    8px;
+}
+
+prompt {
+    text-color: @lavender;
+}
+
+entry {
+    placeholder:       "Search...";
+    placeholder-color: @subtext;
+    cursor:            text;
+}
+
+listview {
+    lines:     8;
+    columns:   1;
+    spacing:   4px;
+    scrollbar: false;
+    fixed-height: true;
+}
+
+element {
+    padding:       8px 10px;
+    spacing:       10px;
+    border-radius: 8px;
+}
+
+/* Unselected rows need an explicit colour: rofi's built-in defaults otherwise
+   paint them dark on this dark background. */
+element normal.normal,
+element alternate.normal,
+element normal.active,
+element alternate.active {
+    background-color: transparent;
+    text-color:       @text;
+}
+
+element selected.normal {
+    background-color: @lavender;
+    text-color:       @base;
+}
+
+element-icon {
+    size: 22px;
+}
+
+element-text {
+    text-color:     inherit;
+    vertical-align: 0.5;
+}
+
+message {
+    padding:          8px;
+    background-color: @mantle;
+    border-radius:    8px;
+}

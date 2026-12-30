@@ -23,6 +23,12 @@
 
 set -euo pipefail
 
+# Sway starts its own waybar (no HyDE unit); SIGUSR1 hides/shows it in place.
+if [[ -n ${SWAYSOCK:-} ]]; then
+    pkill -x -SIGUSR1 waybar
+    exit 0
+fi
+
 export XDG_CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
 export XDG_DATA_HOME="${XDG_DATA_HOME:-$HOME/.local/share}"
 

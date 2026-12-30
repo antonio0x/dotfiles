@@ -3,8 +3,8 @@ return {
     "mistweaverco/kulala.nvim",
     ft = { "http", "rest" },
     keys = {
-      -- Corrección 1: Usar 'group' en lugar de mapear a "" con un 'desc'
-      { "<leader>I", group = "Rest Client" },
+      -- El grupo "<leader>I" se declara en lua/plugins/which-key.lua (opts.spec).
+      -- Declararlo acá dentro de `keys` no tenía efecto: which-key nunca lo recibía.
 
       -- Corrección 2: Eliminar los 'ft' redundantes de cada atajo individual
       {

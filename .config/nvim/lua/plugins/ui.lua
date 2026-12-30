@@ -49,18 +49,9 @@ return {
   -- IMPORTANT: using version "*" to fix a bug
   { "folke/todo-comments.nvim", version = "*" },
 
-  -- Plugin: folke/which-key.nvim
-  -- URL: https://github.com/folke/which-key.nvim
-  -- Description: Plugin to show a popup with available keybindings.
-  -- IMPORTANT: using event "VeryLazy" to optimize loading time
-  {
-    "folke/which-key.nvim",
-    event = "VeryLazy",
-    opts = {
-      preset = "classic",
-      win = { border = "single" },
-    },
-  },
+  -- which-key.nvim lives in lua/plugins/which-key.lua, which owns both its
+  -- options and every user-defined group label. Kept there so there is a single
+  -- source of truth instead of two specs for the same plugin.
 
   -- Plugin: nvim-docs-view
   -- URL: https://github.com/amrbashir/nvim-docs-view

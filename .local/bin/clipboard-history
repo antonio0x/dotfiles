@@ -17,12 +17,18 @@ if [[ ${1:-} == wipe ]]; then
     exit 0
 fi
 
-if ! cliphist list | grep -q .; then
+# Read the history once into a variable. Piping `cliphist list` straight into a
+# short-circuiting reader (grep -q, head) makes cliphist die of SIGPIPE (141),
+# and `pipefail` reports that as a failed pipeline -- so a history that HAS
+# entries was being reported as empty. No pipe, no false negative.
+history=$(cliphist list)
+
+if [[ -z $history ]]; then
     notify-send -a clipboard "Clipboard history is empty"
     exit 0
 fi
 
-selection=$(cliphist list | walker --dmenu --placeholder "Clipboard") || exit 0
+selection=$(walker --dmenu --placeholder "Clipboard" <<<"$history") || exit 0
 
 # walker exits 0 with empty output when dismissed; copying that would silently
 # wipe the real clipboard.

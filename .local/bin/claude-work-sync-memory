@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# Share the file-based memory between the personal and work Claude Code accounts.
+#
+# Memory lives at <config-dir>/projects/<encoded-cwd>/memory/, alongside the
+# session transcripts. Symlinking the whole projects/ tree would merge the
+# transcripts too, so this links only each project's memory/ directory and
+# leaves everything else per-account.
+#
+# Project directories are named after the working directory, so the same path
+# produces the same name under both config dirs. New projects appear over time,
+# which is why this runs on every claude-work launch rather than once at setup.
+set -euo pipefail
+
+PERSONAL="${CLAUDE_PERSONAL_CONFIG_DIR:-$HOME/.claude}"
+WORK="${CLAUDE_WORK_CONFIG_DIR:-$HOME/.claude-work}"
+
+linked=0
+skipped=0
+
+for src in "$PERSONAL"/projects/*/memory; do
+    [ -d "$src" ] || continue
+
+    project=$(basename "$(dirname "$src")")
+    dst="$WORK/projects/$project/memory"
+
+    # Already pointing at the personal memory: nothing to do.
+    if [ -L "$dst" ] && [ "$(readlink -f "$dst")" = "$(readlink -f "$src")" ]; then
+        continue
+    fi
+
+    # A real directory here holds memory the work account wrote on its own.
+    # Replacing it would destroy those files, so leave it and report it.
+    if [ -e "$dst" ] && [ ! -L "$dst" ]; then
+        echo "claude-work-sync-memory: $dst is a real directory, leaving it alone" >&2
+        skipped=$((skipped + 1))
+        continue
+    fi
+
+    mkdir -p "$(dirname "$dst")"
+    ln -sfn "$src" "$dst"
+    linked=$((linked + 1))
+done
+
+if [ "${1:-}" = "--verbose" ]; then
+    echo "linked $linked, skipped $skipped"
+fi

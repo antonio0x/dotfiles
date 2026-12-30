@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# battery-alert — warn once when the battery runs low while discharging.
+#
+# Run every 2 minutes by ~/.config/systemd/user/battery-alert.timer.
+# Thresholds can be overridden for testing: LOW=95 battery-alert
+#
+# A state file remembers the last level warned about, so each threshold fires
+# once per discharge instead of on every timer tick; plugging in resets it.
+
+set -euo pipefail
+
+readonly LOW="${LOW:-15}"
+readonly CRITICAL="${CRITICAL:-7}"
+readonly BAT=/sys/class/power_supply/BAT0
+readonly STATE="${XDG_RUNTIME_DIR:-/tmp}/battery-alert.last"
+
+capacity=$(<"$BAT/capacity")
+status=$(<"$BAT/status")
+
+if [[ $status != Discharging ]]; then
+    rm -f "$STATE"
+    exit 0
+fi
+
+last=$(cat "$STATE" 2>/dev/null || echo none)
+
+if ((capacity <= CRITICAL)) && [[ $last != critical ]]; then
+    notify-send -a battery -u critical "Battery critical: ${capacity}%" "Plug in the charger now."
+    echo critical > "$STATE"
+elif ((capacity <= LOW)) && [[ $last == none ]]; then
+    notify-send -a battery -u normal "Battery low: ${capacity}%" "Consider plugging in the charger."
+    echo low > "$STATE"
+fi

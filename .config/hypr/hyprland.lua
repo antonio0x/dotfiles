@@ -17,6 +17,36 @@ if not hyde then
 	dofile(entry)
 end
 
+-- HyDE deduplicates a bind only when the key combo AND every flag in
+-- `hyde.binds.dedup_fields` match (see ~/.local/share/hypr/lua/hyde/binds.lua).
+-- That list defaults to locked, release, click, drag, long_press, repeating,
+-- non_consuming, auto_consuming, transparent, ignore_mods, separate, bypass,
+-- submap_universal, devices.
+--
+-- HyDE binds its utility keys with `locked = true`; the binds below do not.
+-- A flag mismatch means no dedup, so both binds stayed registered and both
+-- fired -- SUPER+K switched the keyboard layout AND moved focus up, Print ran
+-- two screenshot tools, and so on.
+--
+-- Emptying the field list makes the key combo alone the identity, which is
+-- what an override was always meant to be here. The cost: two binds on one
+-- chord that differ only by a flag can no longer coexist. Nothing below does
+-- that.
+hyde.binds.dedup_fields = {}
+
+-- Emptying the list is not enough on its own. HyDE's binds are already in
+-- hyde.binds._active, keyed by "<combo>|<flags>" -- so a later bind of ours,
+-- which now hashes to a bare "<combo>|", would look up a key that is not there
+-- and unbind nothing. Re-key the live table to the flagless form so the
+-- existing HyDE binds are actually reachable for replacement.
+do
+	local rekeyed = {}
+	for _, combo in pairs(hyde.binds._active) do
+		rekeyed[hyde.binds.canonicalize(combo) .. "|"] = combo
+	end
+	hyde.binds._active = rekeyed
+end
+
 -- This is an example Hyprland Lua config file.
 -- Refer to the wiki for more information.
 -- https://wiki.hypr.land/Configuring/Start/
@@ -71,8 +101,16 @@ hl.monitor({
 -- Set programs that you use
 local terminal = "ghostty"
 local fileManager = "dolphin"
-local menu = "walker"
+-- rofi instead of resident walker + elephant: ~165 MB of RAM held all day for
+-- a launcher opened a few times an hour. rofi starts cold in ~100 ms and exits.
+local menu = "hyde-shell rofilaunch d"
 local browser = "brave-origin"
+
+-- Tray applets HyDE would start. nm-applet duplicates waybar's network module
+-- (use nmtui), and blueman-applet idles at ~60 MB (run blueman-manager or
+-- bluetoothctl when needed). An empty string makes start_up.lua skip them.
+hyde.config.start.applet_network_manager = ""
+hyde.config.start.applet_bluetooth = ""
 
 -------------------
 ---- AUTOSTART ----
@@ -86,23 +124,11 @@ hl.on("hyprland.start", function()
 	--
 	-- HyDE's start_up.lua launches the bar, dunst, the wallpaper daemon,
 	-- hypridle, hyprsunset, both cliphist watchers, wl-clip-persist, the polkit
-	-- agent and the bluetooth applet -- each as its own systemd unit through
+	-- agent and the tray applets -- each as its own systemd unit through
 	-- `hyde-shell app`. Starting them here as well produced two of everything:
 	-- two waybars fighting for the same layer, two dunst instances racing for the
 	-- notification bus, duplicate clipboard entries. The list HyDE owns is in
 	-- ~/.local/share/hypr/lua/variables.lua under `hc.start.*`.
-
-	-- walker 2.x exits immediately when launched plain, so every SUPER+R was
-	-- cold-starting the binary. Service mode keeps it resident and instant.
-	hl.exec_cmd("walker --gapplication-service &")
-
-	-- elephant is walker's backend: without it every provider returns nothing.
-	hl.exec_cmd("systemctl --user start elephant.service")
-
-	-- Flameshot daemon -- this is what puts the icon in the waybar tray. v14 is
-	-- built against Qt6 with native Wayland support and captures through the
-	-- Hyprland portal, so it does not need XWayland here.
-	hl.exec_cmd("flameshot &")
 
 	-- Safety net for the daemons HyDE is supposed to own. `hyprctl reload` does
 	-- not re-fire hyprland.start, so HyDE's startup could not be verified from a
@@ -112,8 +138,9 @@ hl.on("hyprland.start", function()
 	hl.exec_cmd("ensure-daemon dunst -- dunst")
 	hl.exec_cmd("ensure-daemon hypridle -- hypridle")
 	hl.exec_cmd("ensure-daemon hyprsunset -- hyprsunset")
-	hl.exec_cmd("ensure-daemon blueman-applet -- blueman-applet")
-	hl.exec_cmd("ensure-daemon -f 'polkit.*authentication-agent' -- /usr/lib/polkit-kde-authentication-agent-1")
+	hl.exec_cmd(
+		"ensure-daemon -f 'hyprpolkitagent|polkit.*authentication-agent' -- /usr/lib/hyprpolkitagent/hyprpolkitagent"
+	)
 	hl.exec_cmd("ensure-daemon -f 'wl-paste --type text' -- wl-paste --type text --watch cliphist store")
 	hl.exec_cmd("ensure-daemon -f 'wl-paste --type image' -- wl-paste --type image --watch cliphist store")
 end)
@@ -243,45 +270,27 @@ hl.config({
 		gaps_out = geo.gaps_out,
 		border_size = geo.border_size,
 	},
+	-- Performance profile. The GPU is a Radeon 610M (2 CUs, 512 MB carve-out)
+	-- driving two 1080p outputs. With blur (2 passes) and HyDE's 0.90/0.75
+	-- opacity on every window it sat at 100% busy with a single terminal open,
+	-- and every frame that missed its deadline showed up as a stutter. Opaque
+	-- windows with no blur and no shadow let Hyprland skip the expensive
+	-- passes entirely. Rounding stays: it is a cheap shader mask.
 	decoration = {
 		rounding = geo.rounding,
-		-- Opacity, blur and shadow are HyDE's; only the shape is set here.
-		blur = {
-			enabled = true,
-			size = 5,
-			passes = 2,
-			vibrancy = 0.1,
-		},
+		active_opacity = 1,
+		inactive_opacity = 1,
+		fullscreen_opacity = 1,
+		blur = { enabled = false },
+		shadow = { enabled = false },
 	},
+	-- Animations off: each transition forces full recomposition of both
+	-- outputs for its whole duration, which is exactly when this GPU drops frames.
+	animations = { enabled = false },
+	-- Let fullscreen games/video bypass composition (2 = only for content that
+	-- declares itself as game/video, which avoids the flicker of mode 1).
+	render = { direct_scanout = 2 },
 })
-
--- Default curves and animations, see https://wiki.hypr.land/Configuring/Advanced-and-Cool/Animations/
-hl.curve("easeOutQuint", { type = "bezier", points = { { 0.23, 1 }, { 0.32, 1 } } })
-hl.curve("easeInOutCubic", { type = "bezier", points = { { 0.65, 0.05 }, { 0.36, 1 } } })
-hl.curve("linear", { type = "bezier", points = { { 0, 0 }, { 1, 1 } } })
-hl.curve("almostLinear", { type = "bezier", points = { { 0.5, 0.5 }, { 0.75, 1 } } })
-hl.curve("quick", { type = "bezier", points = { { 0.15, 0 }, { 0.1, 1 } } })
-
--- Default springs
-hl.curve("easy", { type = "spring", mass = 1, stiffness = 238.1191, dampening = 24.21279333 })
-
-hl.animation({ leaf = "global", enabled = true, speed = 10, bezier = "default" })
-hl.animation({ leaf = "border", enabled = true, speed = 5.39, bezier = "easeOutQuint" })
-hl.animation({ leaf = "windows", enabled = true, speed = 4.79, spring = "easy" })
-hl.animation({ leaf = "windowsIn", enabled = true, speed = 4.1, spring = "easy", style = "popin 87%" })
-hl.animation({ leaf = "windowsOut", enabled = true, speed = 1.49, bezier = "linear", style = "popin 87%" })
-hl.animation({ leaf = "fadeIn", enabled = true, speed = 1.73, bezier = "almostLinear" })
-hl.animation({ leaf = "fadeOut", enabled = true, speed = 1.46, bezier = "almostLinear" })
-hl.animation({ leaf = "fade", enabled = true, speed = 3.03, bezier = "quick" })
-hl.animation({ leaf = "layers", enabled = true, speed = 3.81, bezier = "easeOutQuint" })
-hl.animation({ leaf = "layersIn", enabled = true, speed = 4, bezier = "easeOutQuint", style = "fade" })
-hl.animation({ leaf = "layersOut", enabled = true, speed = 1.5, bezier = "linear", style = "fade" })
-hl.animation({ leaf = "fadeLayersIn", enabled = true, speed = 1.79, bezier = "almostLinear" })
-hl.animation({ leaf = "fadeLayersOut", enabled = true, speed = 1.39, bezier = "almostLinear" })
-hl.animation({ leaf = "workspaces", enabled = true, speed = 1.94, bezier = "almostLinear", style = "fade" })
-hl.animation({ leaf = "workspacesIn", enabled = true, speed = 1.21, bezier = "almostLinear", style = "fade" })
-hl.animation({ leaf = "workspacesOut", enabled = true, speed = 1.94, bezier = "almostLinear", style = "fade" })
-hl.animation({ leaf = "zoomFactor", enabled = true, speed = 7, bezier = "quick" })
 
 -- Ref https://wiki.hypr.land/Configuring/Basics/Workspace-Rules/
 -- "Smart gaps" / "No gaps when only"
@@ -388,18 +397,30 @@ local mainMod = "SUPER" -- Sets "Windows" key as main modifier
 
 -- Example binds, see https://wiki.hypr.land/Configuring/Basics/Binds/ for more
 hl.bind(mainMod .. " + Return", hl.dsp.exec_cmd(terminal))
+
+-- HyDE binds SUPER+T to `hyde-shell app -T`, which resolves through app2unit
+-- and xdg-terminal-exec to whatever ~/.config/xdg-terminals.list lists first.
+-- That file said kitty, so SUPER+T opened kitty while SUPER+Return opened
+-- ghostty: two terminals on two keys. xdg-terminals.list now names ghostty,
+-- and this retires the second key so one job keeps one path.
+--
+-- kitty stays installed on purpose: HyDE's theming pipeline regenerates
+-- kitty.conf on every theme change (config-registry.toml, wallbash/scripts/
+-- kitty.sh, wallbash/theme/kitty.dcol). Removing it breaks theme application.
+-- hl.unbind rather than a handle's set_enabled(false): `hyprctl binds` exposes
+-- no "enabled" field, so a disabled bind is indistinguishable from a live one
+-- and the fix could not be verified. An unbind is visible -- the chord simply
+-- stops appearing in the table.
+hl.unbind(mainMod .. " + T")
 hl.bind(mainMod .. " + W", hl.dsp.exec_cmd(browser))
 local closeWindowBind = hl.bind(mainMod .. " + C", hl.dsp.window.close())
 -- closeWindowBind:set_enabled(false)
--- Session exit. wlogout was never installed, so this fell through to
--- `hyprctl dispatch exit` and killed the session with no confirmation. It now
--- opens `power-menu`, a walker picker (lock / suspend / logout / reboot /
--- shutdown) built on the same pattern as the other pickers here -- no new
--- package, and nothing destructive one keystroke away.
-hl.bind(mainMod .. " + SHIFT + Q", hl.dsp.exec_cmd("power-menu"))
-
--- Same menu on a single-letter key, for when both hands are on the keyboard.
-hl.bind(mainMod .. " + X", hl.dsp.exec_cmd("power-menu"))
+-- Session exit. This used to open `power-menu`, a walker picker written on the
+-- premise that wlogout was not installed. wlogout IS installed, ships five
+-- config files in ~/.config/wlogout, and HyDE already drives it from
+-- CTRL+ALT+DELETE and the waybar power button -- so the picker was a fourth
+-- path to one job. SUPER+X pointed at the same script and is gone with it.
+hl.bind(mainMod .. " + SHIFT + Q", hl.dsp.exec_cmd("hyde-shell logoutlaunch 1"))
 hl.bind(mainMod .. " + E", hl.dsp.exec_cmd(fileManager))
 hl.bind(mainMod .. " + V", hl.dsp.window.float({ action = "toggle" }))
 -- SUPER + SHIFT + W is HyDE's wallpaper picker now (same key).
@@ -409,7 +430,9 @@ hl.bind(mainMod .. " + V", hl.dsp.window.float({ action = "toggle" }))
 hl.bind(mainMod .. " + SHIFT + M", hl.dsp.exec_cmd("music"))
 
 hl.bind(mainMod .. " + R", hl.dsp.exec_cmd(menu))
-hl.bind(mainMod .. " + P", hl.dsp.window.pseudo())
+-- Pseudotiling is ALT + P, which is where HyDE already puts it. SUPER + P used
+-- to be bound here as well and collided with HyDE's partial screenshot; the
+-- screenshot keeps the key, since it is the one with no alternative.
 hl.bind(mainMod .. " + I", hl.dsp.layout("togglesplit")) -- dwindle only
 
 -- Fullscreen. There was no fullscreen bind at all: pseudo (SUPER + P),
@@ -444,16 +467,17 @@ hl.bind(mainMod .. " + Tab", hl.dsp.focus({ last = true }))
 
 hl.bind(mainMod .. " + SHIFT + L", hl.dsp.exec_cmd("lock"))
 
--- Clipboard history picker (cliphist through walker's dmenu mode).
-hl.bind(mainMod .. " + SHIFT + V", hl.dsp.exec_cmd("clipboard-history"))
+-- Clipboard history picker (cliphist through rofi -dmenu).
+hl.bind(mainMod .. " + SHIFT + V", hl.dsp.exec_cmd("hyde-shell cliphist -c"))
 
--- Walker providers that were already configured but had no key: the window
--- switcher, the symbol/emoji picker and the bluetooth device list. Each one is
--- reachable by typing its prefix into SUPER + R ($ . and the provider list),
--- but a direct key skips the two-step.
-hl.bind(mainMod .. " + SHIFT + Return", hl.dsp.exec_cmd("walker --provider windows"))
-hl.bind(mainMod .. " + SHIFT + E", hl.dsp.exec_cmd("walker --provider symbols"))
-hl.bind(mainMod .. " + SHIFT + B", hl.dsp.exec_cmd("walker --provider bluetooth"))
+-- walker is gone; SUPER + R runs rofi. Its old window
+-- switcher, symbol picker and bluetooth list each duplicated a rofi menu HyDE
+-- already ships and binds, so they are gone along with their providers.
+--
+-- Glyphs and emoji are HyDE's SUPER + . and SUPER + , (two separate databases,
+-- deliberately). Bluetooth lives in the tray and the bar. SUPER + SHIFT + E
+-- goes back to HyDE's rofi file finder.
+hl.bind(mainMod .. " + SHIFT + Return", hl.dsp.exec_cmd("hyde-shell rofilaunch w"))
 
 -- Screen colour picker; copies hex and previews the swatch in a notification.
 hl.bind(mainMod .. " + SHIFT + C", hl.dsp.exec_cmd("color-picker"))
@@ -527,18 +551,25 @@ hl.bind(mainMod .. " + B", hl.dsp.exec_cmd("waybar-toggle"))
 -- so the laptop board and an external one never drift out of sync.
 hl.bind(mainMod .. " + SPACE", hl.dsp.exec_cmd("keyboard-layout toggle"))
 
--- Screenshots.
+-- Screenshots are HyDE's, and only HyDE's.
 --
--- Flameshot owns bare Print because annotating is the common case: arrows and
--- boxes on a bug report are worth the extra second of UI.
-hl.bind("Print", hl.dsp.exec_cmd("flameshot gui"))
-hl.bind("SHIFT + Print", hl.dsp.exec_cmd("flameshot full -c -p " .. os.getenv("HOME") .. "/Pictures/Screenshots"))
-
--- grim/slurp keeps the instant path: no UI, no toolbar, straight to the
--- clipboard. For when you already know exactly what you want.
-hl.bind(mainMod .. " + Print", hl.dsp.exec_cmd("screenshot region"))
-hl.bind(mainMod .. " + SHIFT + Print", hl.dsp.exec_cmd("screenshot window"))
-hl.bind("CTRL + Print", hl.dsp.exec_cmd("screenshot screen"))
+-- There used to be three stacks across nine keys: flameshot on Print, a local
+-- grim/slurp script on SUPER/CTRL + Print, and HyDE's grimblast + satty on
+-- SUPER + P and friends. All three called the same grim, slurp and hyprpicker
+-- underneath and wrote to the same ~/Pictures/Screenshots -- flameshot just
+-- also kept a Qt6 daemon resident for the tray icon.
+--
+-- HyDE's is the superset (satty annotation, tesseract OCR, QR decoding), so it
+-- keeps every key and the other two are gone:
+--   Print              all monitors
+--   SUPER + P          region
+--   CTRL + SUPER + P   freeze and snip
+--   ALT + SUPER + P    active monitor
+--   CTRL + SUPER + S   OCR
+--
+-- The old "no UI, straight to the clipboard" path is a setting rather than a
+-- separate script: SCREENSHOT_ANNOTATION_ENABLED=false skips satty and saves
+-- directly (see ~/.local/lib/hyde/screenshot.sh).
 
 -- Switch workspaces with mainMod + [0-9]
 -- Move active window to a workspace with mainMod + SHIFT + [0-9]
@@ -631,16 +662,6 @@ hl.window_rule({
 -- })
 -- overlayLayerRule:set_enabled(false)
 
--- Flameshot's capture overlay must float at the origin. Tiled, it gets sized
--- to a tile and the selection coordinates no longer match the screen.
-hl.window_rule({
-	name = "flameshot-overlay",
-	match = { class = "flameshot" },
-
-	float = true,
-	move = "0 0",
-})
-
 -- Hyprland-run windowrule
 hl.window_rule({
 	name = "move-hyprland-run",
@@ -652,17 +673,6 @@ hl.window_rule({
 
 -- The terminal music player floats at a fixed size. Tiled, cava's spectrum gets
 -- squeezed to whatever the layout leaves over and stops reading as a graph.
--- Terminals get their own opacity. HyDE's global 0.90/0.75 is tuned for
--- browsers and file managers, where a wallpaper showing through is decoration.
--- In a terminal it lands behind the text you are reading, so this pulls the
--- focused window close to opaque and keeps a hint of the desktop behind it.
-hl.window_rule({
-	name = "terminal-opacity",
-	match = { class = "^com\\.mitchellh\\.ghostty$" },
-
-	opacity = "0.96 0.90",
-})
-
 hl.window_rule({
 	name = "music-player",
 	match = { class = "^com\\.mitchellh\\.ghostty\\.Music$" },

@@ -3,9 +3,7 @@
 -- Node.js configuration - always use latest stable version
 vim.g.node_host_prog = vim.fn.exepath("node") or "/usr/local/bin/node"
 
--- Spell-checking
-vim.opt.spell = true -- activa spell checker
-vim.opt.spelllang = { "en" }
+-- Spell, clipboard and timeout options live in lua/config/options.lua.
 
 -- Define the path to the lazy.nvim plugin
 local lazypath = vim.fn.stdpath("data") .. "/lazy/lazy.nvim"
@@ -20,23 +18,6 @@ end
 
 -- Prepend the lazy.nvim path to the runtime path
 vim.opt.rtp:prepend(vim.env.LAZY or lazypath)
-
--- Fix copy and paste in WSL (Windows Subsystem for Linux)
-vim.opt.clipboard = "unnamedplus" -- Use the system clipboard for all operations
-if vim.fn.has("wsl") == 1 then
-  vim.g.clipboard = {
-    name = "win32yank", -- Use win32yank for clipboard operations
-    copy = {
-      ["+"] = "win32yank.exe -i --crlf", -- Command to copy to the system clipboard
-      ["*"] = "win32yank.exe -i --crlf", -- Command to copy to the primary clipboard
-    },
-    paste = {
-      ["+"] = "win32yank.exe -o --lf", -- Command to paste from the system clipboard
-      ["*"] = "win32yank.exe -o --lf", -- Command to paste from the primary clipboard
-    },
-    cache_enabled = false, -- Disable clipboard caching
-  }
-end
 
 -- Setup lazy.nvim with the specified configuration
 require("lazy").setup({
@@ -67,12 +48,17 @@ require("lazy").setup({
     { import = "lazyvim.plugins.extras.lang.markdown" },
 
     -- Coding plugins
-    { import = "lazyvim.plugins.extras.coding.mini-surround" },
+    -- NOTE: coding.mini-surround and util.mini-hipatterns are tracked in
+    -- lazyvim.json; importing them here too was a harmless duplicate.
     { import = "lazyvim.plugins.extras.editor.mini-diff" },
     { import = "lazyvim.plugins.extras.coding.blink" },
 
-    -- Utility plugins
-    { import = "lazyvim.plugins.extras.util.mini-hipatterns" },
+    -- Testing: enables neotest, which in turn activates lua/plugins/testing.lua
+    -- (neotest-java) and the LazyVim "<leader>t" test group.
+    { import = "lazyvim.plugins.extras.test.core" },
+
+    -- GitHub: PRs and issues inside Neovim, backed by the gh CLI.
+    { import = "lazyvim.plugins.extras.util.octo" },
 
     -- AI plugins
     { import = "lazyvim.plugins.extras.ai.copilot" },

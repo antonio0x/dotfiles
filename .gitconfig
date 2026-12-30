@@ -1,16 +1,68 @@
 [user]
 	name = Antonio Quintanilla
 	email = robertoantonioquintanilla@outlook.com
-	signingKey = 25571DB0DBE053A7
+	signingkey = F89BC5413F79D3EB
 [init]
 	defaultBranch = main
 [commit]
 	gpgsign = true
 [gpg]
 	program = gpg
+[tag]
+	gpgSign = true
 [credential "https://github.com"]
-	helper = 
+	helper =
 	helper = !/usr/bin/gh auth git-credential
 [credential "https://gist.github.com"]
-	helper = 
+	helper =
 	helper = !/usr/bin/gh auth git-credential
+
+[core]
+	pager = delta
+
+[interactive]
+	diffFilter = delta --color-only
+
+[delta]
+	navigate = true
+	line-numbers = true
+	hyperlinks = true
+	# base16 renders syntax from the terminal's own 16 ANSI colours, which are
+	# the GENTLEMAN palette defined in ghostty. Change the terminal theme and
+	# delta follows automatically instead of drifting out of sync.
+	syntax-theme = base16
+	file-style = bold "#7fb4ca"
+	file-decoration-style = "#7fb4ca" ul
+	hunk-header-decoration-style = "#263356" box
+	hunk-header-style = file line-number syntax
+	minus-style = syntax "#2a1015"
+	minus-emph-style = syntax "#5c1f2b"
+	plus-style = syntax "#0f1f14"
+	plus-emph-style = syntax "#1e4028"
+
+[diff]
+	# Highlights code that MOVED rather than showing it as delete+add.
+	colorMoved = default
+	# Better rename/copy detection in diffs.
+	renames = copies
+
+[merge]
+	# zdiff3 shows the common ancestor in conflict markers, so you can see what
+	# the other side actually changed instead of guessing. Requires git >= 2.35.
+	conflictstyle = zdiff3
+
+[rerere]
+	# Remembers how you resolved a conflict and replays it next time. Pays for
+	# itself the first time you rebase a long-lived branch.
+	enabled = true
+	autoupdate = true
+
+[rebase]
+	autosquash = true
+	autostash = true
+
+[pull]
+	rebase = true
+
+[fetch]
+	prune = true

@@ -1,12 +1,15 @@
 #!/usr/bin/env bash
-# night-mode — toggle a warm colour temperature on top of hyprsunset's schedule.
+# night-mode — toggle a warm colour temperature on top of the daily schedule.
 #
 #   night-mode toggle    Flip warm <-> normal.
 #   night-mode on|off
 #   night-mode status    Prints "on" or "off".
+#   night-mode schedule  Sway only: (re)start wlsunset on the daily schedule.
 #
-# hyprsunset already shifts temperature by time of day; this is the manual
-# override for the hours in between.
+# Hyprland: hyprsunset already shifts temperature by time of day; this is the
+# manual override for the hours in between.
+# Sway: wlsunset runs the schedule; "on" swaps it for a fixed warm wlsunset and
+# "off" brings the schedule back.
 #
 # State is tracked in a file rather than by reading the daemon: `hyprsunset
 # identity` resets the colour matrix but leaves the stored temperature value
@@ -18,32 +21,48 @@ readonly STATE="${XDG_RUNTIME_DIR:-/tmp}/night-mode.on"
 readonly WARM_TEMP=3400
 readonly WARM_GAMMA=90
 
-hyprsunset_running() { pgrep -x hyprsunset >/dev/null; }
+# Mirrors ~/.config/hypr/hyprsunset.conf: neutral from 06:30, warm from 19:00.
+readonly SCHEDULE=(-S 06:30 -s 19:00 -d 1800 -t 4000 -T 6500)
+
+restart_wlsunset() {
+    pkill -x wlsunset >/dev/null 2>&1 || true
+    setsid -f wlsunset "$@" >/dev/null 2>&1
+}
 
 on() {
-    hyprctl hyprsunset temperature "$WARM_TEMP" >/dev/null
-    hyprctl hyprsunset gamma "$WARM_GAMMA" >/dev/null
+    if [[ -n ${SWAYSOCK:-} ]]; then
+        # wlsunset needs day > night temperature; a 1 K gap pins it warm all day.
+        restart_wlsunset -t "$WARM_TEMP" -T "$((WARM_TEMP + 1))"
+    else
+        hyprctl hyprsunset temperature "$WARM_TEMP" >/dev/null
+        hyprctl hyprsunset gamma "$WARM_GAMMA" >/dev/null
+    fi
     : > "$STATE"
     notify-send -a night-mode -t 1500 "Night mode ON" "${WARM_TEMP}K"
 }
 
 off() {
-    hyprctl hyprsunset identity >/dev/null
-    hyprctl hyprsunset gamma 100 >/dev/null
+    if [[ -n ${SWAYSOCK:-} ]]; then
+        restart_wlsunset "${SCHEDULE[@]}"
+    else
+        hyprctl hyprsunset identity >/dev/null
+        hyprctl hyprsunset gamma 100 >/dev/null
+    fi
     rm -f "$STATE"
     notify-send -a night-mode -t 1500 "Night mode OFF" "Back to the schedule"
 }
 
-hyprsunset_running || {
+if [[ -z ${SWAYSOCK:-} ]] && ! pgrep -x hyprsunset >/dev/null; then
     notify-send -a night-mode "hyprsunset is not running" 2>/dev/null || true
     printf 'night-mode: hyprsunset is not running\n' >&2
     exit 1
-}
+fi
 
 case "${1:-toggle}" in
-    toggle) [[ -e $STATE ]] && off || on ;;
-    on)     on ;;
-    off)    off ;;
-    status) [[ -e $STATE ]] && echo on || echo off ;;
-    *)      printf 'usage: %s [toggle|on|off|status]\n' "${0##*/}" >&2; exit 64 ;;
+    toggle)   [[ -e $STATE ]] && off || on ;;
+    on)       on ;;
+    off)      off ;;
+    status)   [[ -e $STATE ]] && echo on || echo off ;;
+    schedule) rm -f "$STATE"; restart_wlsunset "${SCHEDULE[@]}" ;;
+    *)        printf 'usage: %s [toggle|on|off|status|schedule]\n' "${0##*/}" >&2; exit 64 ;;
 esac

@@ -1,0 +1,16 @@
+# yt-dlp global defaults (applies to every invocation).
+# Keep this file generic: audio-specific options live in music.conf.
+
+# Resilience
+--continue
+--retries 10
+--fragment-retries 10
+--retry-sleep fragment:exp=1:20
+--concurrent-fragments 4
+--no-overwrites
+
+# Bypass 403 / bot checks using curl_cffi browser impersonation
+--extractor-args "youtube:player_client=default,web_safari"
+
+# Never abort a playlist because one entry is unavailable
+--ignore-errors

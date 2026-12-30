@@ -175,10 +175,9 @@ return {
         return vim.json.decode(json.json_strip_comments(str))
       end
 
-      -- Load launch configurations from .vscode/launch.json if it exists
-      if vim.fn.filereadable(".vscode/launch.json") then
-        vscode.load_launchjs()
-      end
+      -- No explicit load_launchjs() call: nvim-dap reads .vscode/launch.json
+      -- on demand now, and the old guard was always true anyway
+      -- (vim.fn.filereadable returns 0 or 1, and 0 is truthy in Lua).
 
       -- Function to load environment variables
       local function load_env_variables()

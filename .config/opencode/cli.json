@@ -1,0 +1,17 @@
+{
+  "$schema": "https://opencode.ai/v2/cli.json",
+  "plugins": [
+    "/home/antonio/.config/opencode/tui-plugins/gentle-logo.tsx",
+    "opencode-subagent-statusline",
+    "opencode-sdd-engram-manage"
+  ],
+  "diffs": {
+    "wrap": "word"
+  },
+  "session": {
+    "sidebar": "auto",
+    "scrollbar": false,
+    "thinking": "hide"
+  },
+  "animations": true
+}

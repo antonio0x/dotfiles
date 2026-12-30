@@ -1,0 +1,213 @@
+#!/usr/bin/env bash
+# ports - list listening TCP/UDP ports with the owning process and its origin.
+#
+# Origin resolution, in order of precedence:
+#   1. Docker container name, matched against published host port mappings.
+#   2. systemd unit, taken from the process cgroup.
+#   3. The process command line.
+#
+# Usage: ports [PORT]
+
+set -uo pipefail
+
+readonly PROG=${0##*/}
+
+usage() {
+    printf 'Usage: %s [-a] [PORT]\n\n' "$PROG"
+    printf 'List listening ports with the process behind each one.\n\n'
+    printf '  PORT       show only this port\n'
+    printf '  -a, --all  include UDP (hidden by default: browsers and mDNS\n'
+    printf '             open ephemeral UDP sockets on every bridge interface)\n'
+}
+
+filter=''
+show_udp=0
+while (($#)); do
+    case $1 in
+        -h|--help) usage; exit 0 ;;
+        -a|--all)  show_udp=1 ;;
+        -*)        printf '%s: unknown option "%s"\n' "$PROG" "$1" >&2; usage >&2; exit 2 ;;
+        *)
+            if [[ ! $1 =~ ^[0-9]+$ ]]; then
+                printf '%s: expected a port number, got "%s"\n' "$PROG" "$1" >&2
+                exit 2
+            fi
+            filter=$1
+            # A specific port is worth finding whatever protocol it listens on.
+            show_udp=1
+            ;;
+    esac
+    shift
+done
+
+if [[ -t 1 && -z ${NO_COLOR:-} ]]; then
+    C_HEAD=$'\e[1;36m'; C_PORT=$'\e[1;33m'; C_PROC=$'\e[1;32m'
+    C_DOCKER=$'\e[1;34m'; C_DIM=$'\e[2m'; C_OFF=$'\e[0m'
+else
+    C_HEAD=''; C_PORT=''; C_PROC=''; C_DOCKER=''; C_DIM=''; C_OFF=''
+fi
+
+# Published host port -> container name. Keyed by "<proto>:<host port>".
+declare -A DOCKER_MAP
+declare -a SS_CMD
+DEGRADED=0
+
+load_docker_map() {
+    command -v docker >/dev/null 2>&1 || return 0
+    local name portspec entry hostport cport proto
+    local -a entries
+    while IFS='|' read -r name portspec; do
+        [[ -n $name ]] || continue
+        IFS=',' read -ra entries <<<"$portspec"
+        for entry in "${entries[@]}"; do
+            entry=${entry# }
+            # Entries without "->" are container-internal ports that were never
+            # published on the host, e.g. pgadmin's "443/tcp".
+            [[ $entry == *"->"* ]] || continue
+            hostport=${entry%%->*}; hostport=${hostport##*:}
+            cport=${entry##*->}
+            proto=${cport##*/}
+            cport=${cport%%/*}
+            if [[ $hostport == "$cport" ]]; then
+                DOCKER_MAP["$proto:$hostport"]=$name
+            else
+                DOCKER_MAP["$proto:$hostport"]="$name →$cport"
+            fi
+        done
+    done < <(docker ps --format '{{.Names}}|{{.Ports}}' 2>/dev/null)
+}
+
+# procfs only reveals socket ownership for the current user's processes, so
+# without root most rows come back with no process at all. Decide how to call ss
+# here in the parent shell: the read loop below runs in a subshell, which would
+# discard DEGRADED if it were set there.
+select_ss_command() {
+    SS_CMD=(ss -tulpnH)
+    [[ $EUID -eq 0 ]] && return
+    # Prompt for a password only when there is a terminal to answer on;
+    # otherwise degrade instead of hanging on an invisible prompt.
+    if [[ -t 0 ]]; then
+        sudo -v 2>/dev/null && { SS_CMD=(sudo ss -tulpnH); return; }
+    elif sudo -n true 2>/dev/null; then
+        SS_CMD=(sudo ss -tulpnH)
+        return
+    fi
+    DEGRADED=1
+}
+
+resolve_origin() {
+    local proto=$1 port=$2 pid=$3
+    local cg unit cmd
+
+    if [[ -n ${DOCKER_MAP["$proto:$port"]:-} ]]; then
+        printf 'docker:%s' "${DOCKER_MAP["$proto:$port"]}"
+        return
+    fi
+    if [[ -n $pid && -r /proc/$pid/cgroup ]]; then
+        read -r cg <"/proc/$pid/cgroup" 2>/dev/null || cg=''
+        unit=${cg##*/}
+        case $unit in
+            *.service|*.scope|*.socket) printf 'unit:%s' "$unit"; return ;;
+        esac
+    fi
+    if [[ -n $pid && -r /proc/$pid/cmdline ]]; then
+        cmd=$(tr '\0' ' ' <"/proc/$pid/cmdline" 2>/dev/null)
+        cmd=${cmd% }
+        if [[ -n $cmd ]]; then
+            printf '%.70s' "$cmd"
+            return
+        fi
+    fi
+    printf -- '-'
+}
+
+load_docker_map
+select_ss_command
+
+declare -A SEEN
+rows=()
+udp_hidden=0
+
+while read -r netid _state _rq _sq local _peer procinfo; do
+    [[ -n $netid ]] || continue
+
+    port=${local##*:}
+    [[ $port =~ ^[0-9]+$ ]] || continue
+    [[ -z $filter || $port == "$filter" ]] || continue
+
+    bind=${local%:*}
+    bind=${bind%%"%"*}            # drop the %iface suffix on link-local addresses
+    case $bind in
+        '0.0.0.0'|'[::]'|'*'|'') bind='*' ;;
+        '['*']') bind=${bind#[}; bind=${bind%]} ;;
+    esac
+
+    # Collapse the IPv4/IPv6 pair that most services register for one port.
+    key="$netid:$port:$bind"
+    [[ -z ${SEEN[$key]:-} ]] || continue
+    SEEN[$key]=1
+
+    if [[ $netid == udp ]] && ((!show_udp)); then
+        ((udp_hidden++))
+        continue
+    fi
+
+    pname='-'; pid=''
+    if [[ $procinfo =~ \(\"([^\"]+)\",pid=([0-9]+) ]]; then
+        pname=${BASH_REMATCH[1]}
+        pid=${BASH_REMATCH[2]}
+    fi
+
+    user='-'
+    if [[ -n $pid && -e /proc/$pid ]]; then
+        user=$(stat -c %U "/proc/$pid" 2>/dev/null) || user='-'
+    fi
+
+    rows+=("$port"$'\t'"$netid"$'\t'"$bind"$'\t'"$pname"$'\t'"${pid:--}"$'\t'"$user"$'\t'"$(resolve_origin "$netid" "$port" "$pid")")
+done < <("${SS_CMD[@]}")
+
+if ((${#rows[@]} == 0)); then
+    printf 'No listening ports%s.\n' "${filter:+ on port $filter}"
+    exit 0
+fi
+
+mapfile -t sorted < <(printf '%s\n' "${rows[@]}" | sort -t$'\t' -k1,1n -k2,2)
+
+header=$'PORT\tPROTO\tBIND\tPROCESS\tPID\tUSER\tORIGIN'
+w=(0 0 0 0 0 0 0)
+for line in "$header" "${sorted[@]}"; do
+    IFS=$'\t' read -ra f <<<"$line"
+    for i in "${!f[@]}"; do
+        ((${#f[i]} > w[i])) && w[i]=${#f[i]}
+    done
+done
+
+IFS=$'\t' read -ra f <<<"$header"
+printf '%s' "$C_HEAD"
+for i in 0 1 2 3 4 5; do printf '%-*s  ' "${w[i]}" "${f[i]}"; done
+printf '%s%s\n' "${f[6]}" "$C_OFF"
+
+for line in "${sorted[@]}"; do
+    IFS=$'\t' read -ra f <<<"$line"
+    printf '%s%-*s%s  ' "$C_PORT" "${w[0]}" "${f[0]}" "$C_OFF"
+    printf '%s%-*s%s  ' "$C_DIM"  "${w[1]}" "${f[1]}" "$C_OFF"
+    printf '%-*s  '                "${w[2]}" "${f[2]}"
+    printf '%s%-*s%s  ' "$C_PROC" "${w[3]}" "${f[3]}" "$C_OFF"
+    printf '%s%-*s%s  ' "$C_DIM"  "${w[4]}" "${f[4]}" "$C_OFF"
+    printf '%-*s  '                "${w[5]}" "${f[5]}"
+    if [[ ${f[6]} == docker:* ]]; then
+        printf '%s%s%s\n' "$C_DOCKER" "${f[6]}" "$C_OFF"
+    else
+        printf '%s\n' "${f[6]}"
+    fi
+done
+
+if ((udp_hidden)); then
+    printf '%s%d UDP socket(s) hidden, use -a to show them%s\n' \
+        "$C_DIM" "$udp_hidden" "$C_OFF" >&2
+fi
+
+if ((DEGRADED)); then
+    printf '%snote: run as root to reveal processes owned by other users%s\n' \
+        "$C_DIM" "$C_OFF" >&2
+fi

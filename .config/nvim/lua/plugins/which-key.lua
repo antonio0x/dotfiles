@@ -1,31 +1,53 @@
--- This file contains the configuration for the which-key.nvim plugin in Neovim.
-
+-- Single source of truth for user-defined which-key groups.
+--
+-- which-key v3 reads group labels from `opts.spec` on the which-key plugin spec
+-- itself. Declaring `group = "..."` inside a plugin's lazy.nvim `keys = {}` table
+-- does NOT work: that table is lazy.nvim's keymap-loading trigger, and which-key
+-- never receives the group from it. That was the bug behind the "+N keymaps"
+-- labels. `opts_extend = { "spec" }` lets LazyVim's own groups and any other
+-- spec append here instead of overwriting.
 return {
   -- Plugin: which-key.nvim
   -- URL: https://github.com/folke/which-key.nvim
-  -- Description: A Neovim plugin that displays a popup with possible keybindings of the command you started typing.
+  -- Description: Displays a popup with the keybindings available from the keys typed so far.
   "folke/which-key.nvim",
 
-  event = "VeryLazy", -- Load this plugin on the 'VeryLazy' event
+  event = "VeryLazy",
 
-  init = function()
-    -- Set the timeout for key sequences
-    vim.o.timeout = true
-    vim.o.timeoutlen = 300 -- Set the timeout length to 300 milliseconds
-  end,
+  opts_extend = { "spec" },
+
+  opts = {
+    preset = "classic",
+    win = { border = "single" },
+
+    spec = {
+      {
+        mode = { "n", "v" },
+
+        -- Groups that previously rendered as "+N keymaps"
+        { "<leader>m", group = "marks", icon = "" },
+        { "<leader>o", group = "notes/obsidian", icon = "" },
+        { "<leader>I", group = "rest/http", icon = "" },
+        { "<leader>T", group = "tasks/build", icon = "" },
+
+        -- Groups added for the DTE workflow
+        { "<leader>j", group = "java/quarkus", icon = "" },
+        { "<leader>k", group = "docker", icon = "" },
+
+        -- Standalone keys that had no readable description
+        { "<leader>og", desc = "Gemini CLI" },
+        { "<leader>D", desc = "Database UI (dadbod)" },
+      },
+    },
+  },
 
   keys = {
     {
-      -- Keybinding to show which-key popup
       "<leader>?",
       function()
-        require("which-key").show({ global = false }) -- Show the which-key popup for local keybindings
+        require("which-key").show({ global = false })
       end,
-    },
-    {
-      -- Define a group for Obsidian-related commands
-      "<leader>o",
-      group = "Obsidian",
+      desc = "Buffer keymaps",
     },
   },
 }

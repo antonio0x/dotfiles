@@ -18,7 +18,10 @@ keybind_symbols = true             # render keybind hints with key symbols (e.g.
 resume_last_query = true          # open walker with the last query in place
 actions_as_menu = false            # display all possible actions in a submenu
 autoplay_videos = false            # auto-play video previews
-ext_background_effect_blur = true # request the compositor to blur behind the box-wrapper via ext-background-effect-v1 (compositor must support it)
+# Off: walker requests the effect and then destroys the manager before giving the
+# surface its layer role, and Hyprland 0.56 drops the connection on the next commit
+# (walker dies with "Error flushing display: Broken pipe"). Blur is off globally anyway.
+ext_background_effect_blur = false # request the compositor to blur behind the box-wrapper via ext-background-effect-v1 (compositor must support it)
 
 [shell]
 exclusive_zone = -1
@@ -78,18 +81,6 @@ prefix = "/"
 provider = "files"
 
 [[providers.prefixes]]
-prefix = "."
-provider = "symbols"
-
-[[providers.prefixes]]
-prefix = "!"
-provider = "todo"
-
-[[providers.prefixes]]
-prefix = "%"
-provider = "bookmarks"
-
-[[providers.prefixes]]
 prefix = "="
 provider = "calc"
 
@@ -97,16 +88,6 @@ provider = "calc"
 prefix = "@"
 provider = "websearch"
 
-[[providers.prefixes]]
-prefix = ":"
-provider = "clipboard"
-
-[[providers.prefixes]]
-prefix = "$"
-provider = "windows"
-
-[providers.clipboard]
-time_format = "relative" # format for the clipboard item date
 
 [providers.actions] # This will be MERGED/OVERWRITTEN with what the user specifies
 fallback = [
