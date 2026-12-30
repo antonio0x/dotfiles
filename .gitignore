@@ -64,6 +64,10 @@ obs-studio/logs/
 .config/herdr/release-notes.json
 .config/vlc/vlc-qt-interface.conf
 
+# GitHub login tokens. config.yml next to them is tracked.
+.config/gh/hosts.yml
+.config/github-copilot/
+
 # Holds a plain-text service password.
 .config/opencode/service.json
 # Holds the OBS remote control password.

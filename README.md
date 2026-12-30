@@ -94,7 +94,7 @@ This repository is public. A **pre-commit hook** scans staged files for private 
 | Not in this repository | Reason |
 |------------------------|--------|
 | `~/.ssh/`, `~/.gnupg/`, `~/.aws/`, `~/.docker/` | Keys and credentials |
-| `.config/gh/`, `.config/github-copilot/` | Auth tokens |
+| `.config/gh/hosts.yml`, `.config/github-copilot/` | Auth tokens |
 | `.config/opencode/service.json` | Service password |
 | `.config/obs-studio/plugin_config/obs-websocket/` | Remote control password |
 | `.config/fish/fish_variables` | Agent sockets and cloud profile names |
