@@ -16,7 +16,7 @@ check syntax with `sway --validate`.
 | `SUPER + SHIFT + M` | Music player (`music`) |
 | `SUPER + SHIFT + Return` | File browser (`rofi -show filebrowser`) |
 | `SUPER + SHIFT + C` | Color picker |
-| `SUPER + SHIFT + T` | Theme switcher (`sway-theme`) |
+| `SUPER + SHIFT + T` | Palettes and wallpapers, with previews (`sway-theme`) |
 | `SUPER + SHIFT + V` | Clipboard history (cliphist + rofi) |
 
 ## Session

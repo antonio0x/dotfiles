@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # sway-theme — switch wallpaper and colours for the Sway session.
 #
-#   sway-theme                  Pick from a rofi menu (palettes and wallpapers).
+#   sway-theme                  Pick from a rofi grid with previews of the palettes
+#                               and wallpapers.
 #   sway-theme palette <name>   Apply a curated palette, keep the wallpaper.
 #   sway-theme wall <image>     Set a wallpaper and derive the palette from it.
 #   sway-theme list             Print the menu entries.
@@ -20,6 +21,7 @@ readonly GHOSTTY_CONF="$HOME/.config/ghostty/config"
 readonly WAYBAR_DIR="$HOME/.config/waybar/sway"
 readonly ROFI_COLORS="$HOME/.config/rofi/colors.rasi"
 readonly DUNST_DROPIN="$HOME/.config/dunst/dunstrc.d/90-sway-theme.conf"
+readonly THUMBS="${XDG_CACHE_HOME:-$HOME/.cache}/sway-theme"
 
 die() { printf 'sway-theme: %s\n' "$1" >&2; exit 1; }
 notify() { notify-send -a sway-theme -t 2000 "Theme" "$1" 2>/dev/null || true; }
@@ -173,10 +175,64 @@ entries() {
     for f in "$PALETTES"/*.conf; do
         [[ ${f##*/} == auto.conf ]] || printf 'palette: %s\n' "$(basename "$f" .conf)"
     done
-    find "$WALLPAPERS" -maxdepth 1 -type f \
+    # -L: the installer links the wallpapers from the dotfiles repository.
+    find -L "$WALLPAPERS" -maxdepth 1 -type f \
         \( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.webp' \) \
         -printf 'wall: %f\n' 2>/dev/null | sort
 }
+
+# Cached preview of a menu entry, named after it; rebuilt when its source is newer.
+thumb_path() { printf '%s/%s.png' "$THUMBS" "${1/: /-}"; }
+
+make_thumb() { # entry
+    local src out tmp
+    out=$(thumb_path "$1")
+    case "$1" in
+        "palette: "*) src="$PALETTES/${1#palette: }.conf" ;;
+        *)            src="$WALLPAPERS/${1#wall: }" ;;
+    esac
+    [[ $src -nt $out ]] || return 0
+    tmp=$(mktemp "$THUMBS/.tmp.XXXXXX")
+    if [[ $1 == "palette: "* ]]; then
+        local name base surface overlay text subtext red green yellow blue pink teal orange cursor c
+        local -a swatch=()
+        # shellcheck disable=SC1090
+        source "$src"
+        for c in "$base" "$overlay" "$red" "$yellow" "$green" "$blue" "$pink" "$text"; do
+            swatch+=(-size 40x180 "xc:$c")
+        done
+        magick "${swatch[@]}" +append "png:$tmp"
+    else
+        magick -define jpeg:size=640x360 "$src[0]" -thumbnail '320x180^' \
+            -gravity center -extent 320x180 "png:$tmp"
+    fi && mv "$tmp" "$out" || rm -f "$tmp"   # no preview is not an error
+}
+
+# Menu rows in rofi's "text\0option\x1fvalue" format: each entry plus its preview
+# and a short label (rofi still prints the full entry when it is chosen).
+menu_rows() {
+    local entry label
+    [[ -d $THUMBS ]] || notify "Building previews, the menu opens in a few seconds"
+    mkdir -p "$THUMBS"
+    while IFS= read -r entry; do
+        while (($(jobs -rp | wc -l) >= $(nproc))); do wait -n || true; done
+        MAGICK_THREAD_LIMIT=1 make_thumb "$entry" 2>/dev/null &
+    done < <(entries)
+    wait
+    while IFS= read -r entry; do
+        label=$entry
+        [[ $entry == "wall: "* ]] && label=${entry#wall: } && label=${label%.*}
+        printf '%s\0icon\x1f%s\x1fdisplay\x1f%s\n' "$entry" "$(thumb_path "$entry")" "$label"
+    done < <(entries)
+}
+
+# Rofi icons are square: the margin hides the empty bands above and below a 16:9
+# preview, (246 - 246 * 9 / 16) / 2. Change it together with the icon size.
+readonly GRID='window { width: 1120px; }
+    listview { columns: 4; lines: 4; spacing: 8px; flow: horizontal; }
+    element { orientation: vertical; spacing: 6px; }
+    element-icon { size: 246px; margin: -54px 0; horizontal-align: 0.5; }
+    element-text { horizontal-align: 0.5; }'
 
 cmd_palette() { apply "$PALETTES/$1.conf" "$(current_wallpaper)"; }
 
@@ -191,7 +247,7 @@ cmd_wall() {
 
 case "${1:-menu}" in
     menu)
-        choice=$(entries | rofi -dmenu -i -p theme) || exit 0
+        choice=$(menu_rows | rofi -dmenu -i -show-icons -p theme -theme-str "$GRID") || exit 0
         case "$choice" in
             "palette: "*) cmd_palette "${choice#palette: }" ;;
             "wall: "*)    cmd_wall "${choice#wall: }" ;;
